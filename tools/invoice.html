@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice generator – Little Ratoons Private Limited</title>
+<script src="../assets/auth.js"></script>
+<script>requireLogin("../");</script>
+<style>
+:root{--navy:#12233f;--ink:#1f2937;--mute:#6b7280;--line:#d1d5db;--soft:#f3f4f6;--bg:#eef0f3;--ok:#1d6b4f}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.app{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;max-width:1600px;margin:0 auto;padding:16px}
+.form{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px 16px;align-self:start;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;font-size:13px}
+.form h1{font-size:18px;margin:0 0 4px;color:var(--navy)}
+.form p.sub{margin:0 0 16px;color:var(--mute)}
+fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:14px 0 6px}
+legend{font-weight:600;color:var(--navy);padding:0 8px 0 0}
+label{display:block;margin:0 0 10px;font-size:12.5px;color:var(--mute)}
+input,select,textarea{display:block;width:100%;margin-top:3px;padding:7px 9px;border:1px solid var(--line);border-radius:4px;font:inherit;color:var(--ink);background:#fff}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.item{border:1px solid var(--line);border-radius:4px;padding:10px 10px 2px;margin-bottom:10px;background:#fafafa}
+.item header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600;color:var(--navy)}
+button{font:inherit;cursor:pointer;border-radius:4px;padding:8px 12px;border:1px solid var(--navy);background:#fff;color:var(--navy)}
+button.primary{background:var(--navy);color:#fff;width:100%;padding:11px;font-weight:600;margin-top:8px}
+button.link{border:0;background:none;padding:2px 4px;color:#9b1c1c;font-size:12.5px}
+.stage{overflow:hidden;position:relative}
+.invoice{background:#fff;width:210mm;min-height:297mm;padding:14mm 20mm 10mm;margin:0;border:1px solid var(--line);font-size:10.5pt;color:#111;transform-origin:top left;box-shadow:0 2px 14px rgba(18,35,63,.18)}
+.inv-head{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+.inv-head h2{margin:0;font-size:18pt;color:var(--navy);letter-spacing:.2px}
+.inv-head .addr{color:var(--mute);font-size:8.5pt;margin-top:4px}
+.inv-head .t{text-align:right}
+.inv-head .t b{display:block;font-size:15pt;color:var(--navy)}
+.inv-head .t small{color:var(--mute);font-weight:600;font-size:8pt}
+.meta{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;margin:18px 0}
+.lbl{color:var(--mute);font-weight:600;font-size:8pt;margin-bottom:2px}
+.meta .v{font-weight:700;margin-bottom:10px;min-height:1.2em}
+.billto .nm{font-weight:700}
+.billto .sm{font-size:8.5pt;color:#444}
+.billto div{white-space:pre-line}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}
+th{background:var(--navy);color:#fff;text-align:left;padding:8px;font-size:8.5pt}
+td{border:1px solid var(--line);padding:7px 8px;vertical-align:top}
+th.r,td.r{text-align:right}
+td small{display:block;color:var(--mute);font-size:7.5pt}
+.tot td{border:1px solid var(--line);padding:8px}
+.tot .sub td{font-weight:700;color:var(--navy)}
+.tot .grand td{background:var(--soft);border-top:2px solid var(--navy);font-weight:700;color:var(--navy);font-size:11pt}
+.words{margin:14px 0}
+.bottom{display:grid;grid-template-columns:1.3fr 1fr;gap:22px;align-items:stretch}
+.terms{background:var(--soft);border:1px solid var(--line);padding:12px 14px;font-size:8.5pt}
+.terms b{display:block;color:var(--navy);font-size:10pt;margin-bottom:6px}
+.terms p{margin:0 0 3px}
+.sign{display:flex;flex-direction:column;justify-content:space-between;font-size:9.5pt;padding:4px 0}
+.sign .ln{border-top:1px solid var(--mute);padding-top:4px;margin-top:70px}
+.band{background:var(--navy);color:#fff;font-size:8pt;padding:8px 18px;margin-top:22px}
+.foot{display:flex;justify-content:space-between;color:var(--mute);font-size:7.5pt;margin-top:14px}
+@media (max-width:900px){.app{grid-template-columns:1fr}.form{position:static;max-height:none}}
+@media print{
+  @page{size:A4;margin:0}
+  body{background:#fff}
+  .form{display:none}
+  .app{display:block;padding:0;max-width:none}
+  .stage{overflow:visible;height:auto!important}
+  .invoice{border:0;margin:0!important;width:210mm;height:297mm;transform:none!important;box-shadow:none}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <form class="form" id="form" onsubmit="return false">
+    <p style="margin:0 0 8px;font-size:12.5px"><a href="../dashboard.html" style="color:var(--navy)">&larr; All tools</a> &nbsp;·&nbsp; <a href="#" onclick="logout('../');return false" style="color:var(--navy)">Log out</a></p>
+    <h1>New tax invoice</h1>
+    <p class="sub">Fill in the details. The invoice updates as you type.</p>
+
+    <fieldset><legend>Invoice</legend>
+      <label>Invoice number<input id="invNo" value="LRP/2026-27/001"><span style="display:block;margin-top:3px;font-size:11.5px">Moves to the next number after you print.</span></label>
+      <div class="two">
+        <label>Invoice date<input type="date" id="invDate"></label>
+        <label>Place of supply<select id="pos"></select></label>
+      </div>
+      <label>GST rate<select id="rate"><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option></select></label>
+    </fieldset>
+
+    <fieldset><legend>Bill to</legend>
+      <label>Customer name<input id="bName" autocomplete="off"></label>
+      <label>Trading as (optional)<input id="bTrade" autocomplete="off"></label>
+      <label>Address<textarea id="bAddr" rows="3"></textarea></label>
+      <label>Customer GSTIN<input id="bGstin" autocomplete="off" maxlength="15"></label>
+    </fieldset>
+
+    <fieldset><legend>Services</legend>
+      <div id="items"></div>
+      <button type="button" id="addItem">Add item</button>
+    </fieldset>
+
+    <fieldset><legend>Notes</legend>
+      <label>Invoice raised for<textarea id="note1" rows="2">This invoice is raised for the Ratoo App Main Banner Advertisement — 1 Week plan.</textarea></label>
+    </fieldset>
+
+    <button type="button" class="primary" id="print">Print or save as PDF</button>
+  </form>
+
+  <div class="stage">
+    <div class="invoice" id="invoice"></div>
+  </div>
+</div>
+
+<script>
+const SUPPLIER = {name:"LITTLE RATOONS PRIVATE LIMITED", addr:"Thiruppuvanam, Sivagangai District, Tamil Nadu", gstin:"33AAGCL5017K1ZK", stateCode:"33"};
+const STATES = {"01":"Jammu & Kashmir","02":"Himachal Pradesh","03":"Punjab","04":"Chandigarh","05":"Uttarakhand","06":"Haryana","07":"Delhi","08":"Rajasthan","09":"Uttar Pradesh","10":"Bihar","11":"Sikkim","12":"Arunachal Pradesh","13":"Nagaland","14":"Manipur","15":"Mizoram","16":"Tripura","17":"Meghalaya","18":"Assam","19":"West Bengal","20":"Jharkhand","21":"Odisha","22":"Chhattisgarh","23":"Madhya Pradesh","24":"Gujarat","26":"Dadra & Nagar Haveli and Daman & Diu","27":"Maharashtra","29":"Karnataka","30":"Goa","31":"Lakshadweep","32":"Kerala","33":"Tamil Nadu","34":"Puducherry","35":"Andaman & Nicobar Islands","36":"Telangana","37":"Andhra Pradesh","38":"Ladakh"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money = p => (p/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+// Amount in words (Indian numbering)
+const ONES = ["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+const TENS = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+function below1000(n){let s="";if(n>=100){s+=ONES[Math.floor(n/100)]+" Hundred";n%=100;if(n)s+=" ";}
+  if(n>=20){s+=TENS[Math.floor(n/10)];if(n%10)s+=" "+ONES[n%10];}else if(n)s+=ONES[n];return s;}
+function intWords(n){if(n===0)return "Zero";const parts=[];
+  [[1e7,"Crore"],[1e5,"Lakh"],[1e3,"Thousand"]].forEach(([d,w])=>{if(n>=d){parts.push(below1000(Math.floor(n/d))+" "+w);n%=d;}});
+  if(n)parts.push(below1000(n));return parts.join(" ");}
+function amountWords(totalP){const r=Math.floor(totalP/100),p=totalP%100;
+  let s="Rupees "+intWords(r);if(p)s+=" and "+intWords(p)+" Paise";return s+" Only";}
+
+// State
+const items = [];
+function newItem(){return {desc:"",detail:"",sac:"998363",qty:"",rate:""};}
+
+function buildItemsForm(){
+  const box=$("items");box.innerHTML="";
+  items.forEach((it,i)=>{
+    const d=document.createElement("div");d.className="item";
+    d.innerHTML=`<header><span>Item ${i+1}</span>${items.length>1?'<button type="button" class="link" data-rm="'+i+'">Remove</button>':''}</header>
+      <label>Description<input data-k="desc" data-i="${i}" value="${esc(it.desc)}"></label>
+      <label>Details (optional, e.g. duration)<input data-k="detail" data-i="${i}" value="${esc(it.detail)}"></label>
+      <div class="three">
+        <label>SAC<input data-k="sac" data-i="${i}" value="${esc(it.sac)}" inputmode="numeric"></label>
+        <label>Qty<input data-k="qty" data-i="${i}" value="${esc(it.qty)}" inputmode="decimal"></label>
+        <label>Rate (Rs.)<input data-k="rate" data-i="${i}" value="${esc(it.rate)}" inputmode="decimal"></label>
+      </div>`;
+    box.appendChild(d);
+  });
+}
+
+function compute(){
+  const rows=items.map(it=>{const q=parseFloat(it.qty)||0,r=parseFloat(it.rate)||0;
+    return {...it,rateP:Math.round(r*100),amtP:Math.round(q*r*100),blank:!it.desc&&!it.rate};});
+  const taxable=rows.reduce((a,r)=>a+r.amtP,0);
+  const rate=parseFloat($("rate").value)||0;
+  const intra=$("pos").value===SUPPLIER.stateCode;
+  let cgst=0,sgst=0,igst=0;
+  if(intra){cgst=Math.round(taxable*rate/200);sgst=Math.round(taxable*rate/200);}else{igst=Math.round(taxable*rate/100);}
+  const exact=taxable+cgst+sgst+igst,total=Math.round(exact/100)*100;
+  return {rows,taxable,rate,intra,cgst,sgst,igst,exact,roundOff:total-exact,total};
+}
+
+function render(){
+  const c=compute();
+  const dv=$("invDate").value;
+  const dateTxt=dv?new Date(dv+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}):"";
+  const sc=$("pos").value;
+  const rowsHtml=c.rows.filter(r=>!r.blank).map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.desc)}${r.detail?"<small>"+esc(r.detail)+"</small>":""}</td><td>${esc(r.sac)}</td><td class="r">${esc(r.qty)}</td><td class="r">${money(r.rateP)}</td><td class="r">${money(r.amtP)}</td></tr>`).join("");
+  const half=c.rate/2;
+  const taxRows=c.intra
+    ?`<tr><td colspan="5">CGST @ ${half}%</td><td class="r">Rs. ${money(c.cgst)}</td></tr><tr><td colspan="5">SGST @ ${half}%</td><td class="r">Rs. ${money(c.sgst)}</td></tr>`
+    :`<tr><td colspan="5">IGST @ ${c.rate}%</td><td class="r">Rs. ${money(c.igst)}</td></tr>`;
+  const taxNote=c.intra
+    ?"Tax is charged as CGST + SGST since the place of supply and supplier are both in Tamil Nadu."
+    :"Tax is charged as IGST since the place of supply is outside Tamil Nadu.";
+  const addr=esc($("bAddr").value);
+  $("invoice").innerHTML=`
+  <div class="inv-head"><div><h2>${SUPPLIER.name}</h2><div class="addr">${SUPPLIER.addr}<br>GSTIN: ${SUPPLIER.gstin}</div></div>
+    <div class="t"><b>TAX INVOICE</b><small>Original for Recipient</small></div></div>
+  <div class="meta">
+    <div class="billto"><div class="lbl">BILL TO</div>
+      <div class="nm">${esc($("bName").value)}</div>
+      ${$("bTrade").value?'<div class="sm">(Trading as: '+esc($("bTrade").value)+')</div>':""}
+      <div>${addr}</div>
+      ${$("bGstin").value?'<div>GSTIN: '+esc($("bGstin").value)+'</div>':""}</div>
+    <div><div class="lbl">INVOICE NO.</div><div class="v">${esc($("invNo").value)}</div>
+      <div class="lbl">INVOICE DATE</div><div class="v">${dateTxt}</div>
+      <div class="lbl">PLACE OF SUPPLY</div><div class="v">${STATES[sc]} (${sc})</div></div>
+  </div>
+  <table><thead><tr><th style="width:5%">#</th><th>Description of Service</th><th style="width:11%">SAC</th><th class="r" style="width:8%">Qty</th><th class="r" style="width:15%">Rate (Rs.)</th><th class="r" style="width:16%">Amount (Rs.)</th></tr></thead>
+    <tbody>${rowsHtml||'<tr><td colspan="6" style="color:#9ca3af">&nbsp;</td></tr>'}</tbody></table>
+  <table class="tot" style="margin-top:-1px"><tbody>
+    <tr><td colspan="5">Taxable Value</td><td class="r">Rs. ${money(c.taxable)}</td></tr>${taxRows}
+    <tr class="sub"><td colspan="5">Total Amount Payable <small style="display:inline;font-size:8pt">(Taxable Value + Tax)</small></td><td class="r">Rs. ${money(c.exact)}</td></tr>
+    <tr><td colspan="5">Round Off</td><td class="r">Rs. ${(c.roundOff<0?"-":c.roundOff>0?"+":"")+money(Math.abs(c.roundOff))}</td></tr>
+    <tr class="grand"><td colspan="5">Net Amount Payable</td><td class="r">Rs. ${money(c.total)}</td></tr></tbody></table>
+  <div class="words"><b>Amount in Words:</b> ${c.total?amountWords(c.total):""}</div>
+  <div class="bottom">
+    <div class="terms"><b>Terms &amp; Notes</b>
+      <p>1. ${esc($("note1").value.replace(/^\s*1\.\s*/,""))}</p>
+      <p>2. ${taxNote}</p>
+      <p>3. Payment is due upon receipt unless otherwise agreed.</p>
+      <p>4. This invoice is subject to Little Ratoons Private Limited's standard terms of service.</p></div>
+    <div class="sign"><div>For <b>Little Ratoons Private Limited</b></div><div class="ln">Authorised Signatory</div></div>
+  </div>
+  <div class="band">This is a system-generated tax invoice from Little Ratoons Private Limited.</div>
+  <div class="foot"><span>Little Ratoons Private Limited &nbsp;|&nbsp; Ratoo App</span><span>This is a computer-generated invoice.</span></div>`;
+}
+
+// Setup
+Object.entries(STATES).forEach(([k,v])=>{const o=document.createElement("option");o.value=k;o.textContent=`${v} (${k})`;$("pos").appendChild(o);});
+$("pos").value="33";
+items.push(newItem());buildItemsForm();
+
+$("form").addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.k){items[+t.dataset.i][t.dataset.k]=t.value;}
+  render();
+});
+$("form").addEventListener("click",e=>{
+  if(e.target.dataset.rm!==undefined){items.splice(+e.target.dataset.rm,1);buildItemsForm();render();}
+});
+$("addItem").addEventListener("click",()=>{items.push(newItem());buildItemsForm();render();});
+$("print").addEventListener("click",()=>{
+  const old=document.title;
+  document.title="Invoice "+($("invNo").value||"").replace(/[\\/]/g,"-");
+  window.print();document.title=old;
+});
+// Invoice number: remembered in this browser, advanced after printing
+const KEY="lrp_invoice_no";
+function nextNo(n){return n.replace(/(\d+)(\D*)$/,(m,d,t)=>String(+d+1).padStart(d.length,"0")+t);}
+function saveNo(){try{localStorage.setItem(KEY,$("invNo").value);}catch(e){}}
+try{const saved=localStorage.getItem(KEY);if(saved)$("invNo").value=saved;}catch(e){}
+$("invNo").addEventListener("input",saveNo);
+window.addEventListener("afterprint",()=>{
+  if(!$("invNo").value)return;
+  $("invNo").value=nextNo($("invNo").value);saveNo();render();
+});
+function fit(){
+  const st=document.querySelector(".stage"),inv=$("invoice"),w=793.7;
+  const sc=Math.min(1.25,st.clientWidth/w);
+  inv.style.transform="scale("+sc+")";
+  inv.style.marginLeft=Math.max(0,(st.clientWidth-w*sc)/2)+"px";
+  st.style.height=(inv.offsetHeight*sc)+"px";
+}
+const _render=render;render=function(){_render();fit();};
+window.addEventListener("resize",fit);
+render();
+</script>
+</body>
+</html>

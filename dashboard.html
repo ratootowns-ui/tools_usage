@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools – Little Ratoons</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+header{background:var(--navy);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:14px 24px;gap:12px;flex-wrap:wrap}
+header b{font-size:16px;letter-spacing:.3px}
+header span{font-size:13px;opacity:.85;margin-right:12px}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.6);padding:6px 12px}
+main{max-width:960px;margin:0 auto;padding:28px 24px}
+main h1{font-size:20px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.tool{display:block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px;text-decoration:none;color:inherit;transition:border-color .15s,box-shadow .15s}
+.tool:hover{border-color:var(--navy);box-shadow:0 2px 12px rgba(18,35,63,.14)}
+.tool h2{margin:0 0 4px;font-size:16px;color:var(--navy)}
+.tool p{margin:0;color:var(--mute);font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <b>LITTLE RATOONS TOOLS</b>
+  <div><span id="who"></span><button type="button" onclick="logout('')">Log out</button></div>
+</header>
+<main>
+  <h1>Your tools</h1>
+  <div class="grid" id="grid"></div>
+</main>
+<script src="assets/auth.js"></script>
+<script>
+requireLogin("");
+// To add a tool: put its HTML file in /tools and add one line here.
+const TOOLS = [
+  { name: "Invoice Generator", desc: "Create GST tax invoices and save them as PDF.", href: "tools/invoice.html" },
+  { name: "Ratoo Pricing Calculator", desc: "For requested payout and Shop price & Discount", href: "tools/ratoo_pricing_calculator.html" }
+];
+document.getElementById("who").textContent = "Signed in as " + (currentUser() || "");
+document.getElementById("grid").innerHTML = TOOLS.map(t =>
+  `<a class="tool" href="${t.href}"><h2>${t.name}</h2><p>${t.desc}</p></a>`).join("");
+</script>
+</body>
+</html>

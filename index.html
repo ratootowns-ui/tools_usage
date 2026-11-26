@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in – Little Ratoons Tools</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.wrap{display:grid;place-items:center;min-height:100vh;padding:20px}
+.card{width:100%;max-width:360px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:28px;box-shadow:0 2px 14px rgba(18,35,63,.12)}
+.card h1{font-size:20px}
+.card p{margin:4px 0 22px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <form class="card" id="f" autocomplete="on">
+    <h1>Little Ratoons</h1>
+    <p>Sign in to open your tools.</p>
+    <label>Username<input id="u" name="username" autocomplete="username" required autofocus></label>
+    <label>Password<input id="p" name="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit">Sign in</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+</div>
+<script src="assets/auth.js"></script>
+<script>
+if (currentUser()) location.replace("dashboard.html");
+document.getElementById("f").addEventListener("submit", e => {
+  e.preventDefault();
+  if (login(document.getElementById("u").value.trim(), document.getElementById("p").value)) {
+    location.href = "dashboard.html";
+  } else {
+    document.getElementById("err").textContent = "Wrong username or password.";
+  }
+});
+</script>
+</body>
+</html>

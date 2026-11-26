@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RATOO Pricing Calculator</title>
+<script src="../assets/auth.js"></script>
+<script>requireLogin("../");</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --brand: #FBFA3E;
+    --dark: #0F0F1A;
+    --dark2: #1A1A2E;
+    --ink: #111118;
+    --ink-mid: #555566;
+    --ink-light: #999AAA;
+    --rule: #E8E8F0;
+    --bg: #F4F4FA;
+    --white: #FFFFFF;
+    --green: #1A7A4A;
+    --green-bg: #EAF7F0;
+    --green-border: #A8DFC0;
+    --red: #C0392B;
+    --red-bg: #FDF0EF;
+    --amber: #B8860B;
+    --amber-bg: #FFF8E7;
+    --amber-border: #F5D87A;
+    --card-bg: #FAFAFA;
+  }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 32px 16px;
+  }
+
+  .wrap {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--dark2);
+    border-radius: 12px 12px 0 0;
+    padding: 24px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-mark {
+    width: 36px; height: 36px;
+    background: var(--brand);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 14px; color: var(--dark);
+  }
+  .logo-text { color: var(--white); font-size: 15px; font-weight: 700; }
+  .logo-sub { color: #888; font-size: 11px; margin-top: 1px; }
+  .header-tag {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: var(--brand);
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  /* TABS */
+  .tabs {
+    background: var(--dark);
+    padding: 0 28px;
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .tab {
+    padding: 14px 20px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #666;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .tab:hover { color: #aaa; }
+  .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+
+  /* CARD */
+  .card {
+    background: var(--white);
+    border: 1px solid var(--rule);
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+  }
+
+  /* PANEL */
+  .panel { display: none; padding: 28px; }
+  .panel.active { display: block; }
+
+  /* GST BADGE */
+  .gst-rate-badge {
+    background: var(--dark2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .gst-rate-badge .label { font-size: 12px; color: #888; }
+  .gst-rate-badge .val { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--brand); font-weight: 600; }
+
+  /* INPUT GROUP */
+  .input-group { margin-bottom: 20px; }
+  .input-group label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-mid);
+    margin-bottom: 6px;
+    letter-spacing: 0.3px;
+  }
+  .input-row { display: flex; gap: 12px; }
+  .input-row .input-group { flex: 1; margin-bottom: 0; }
+
+  .input-wrap { position: relative; }
+  .input-prefix {
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+    font-size: 14px; font-weight: 600; color: var(--ink-mid);
+    pointer-events: none;
+  }
+  .input-suffix {
+    position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+    font-size: 13px; font-weight: 600; color: var(--ink-mid);
+    pointer-events: none;
+  }
+
+  input[type="number"] {
+    width: 100%;
+    padding: 11px 16px 11px 28px;
+    border: 1.5px solid var(--rule);
+    border-radius: 8px;
+    font-size: 15px;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--card-bg);
+    outline: none;
+    transition: border-color 0.15s;
+    -moz-appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type="number"]:focus { border-color: var(--dark2); background: var(--white); }
+  input.no-prefix { padding-left: 14px; }
+  input.has-suffix { padding-right: 36px; }
+
+  /* ROUNDING TOGGLE */
+  .round-toggle {
+    margin-bottom: 24px;
+  }
+  .round-toggle label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-mid);
+    margin-bottom: 8px;
+    letter-spacing: 0.3px;
+  }
+  .toggle-pills {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1.5px solid var(--rule);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-mid);
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+  }
+  .pill:hover { border-color: #999; color: var(--ink); }
+  .pill.active {
+    background: var(--dark2);
+    border-color: var(--dark2);
+    color: var(--brand);
+  }
+
+  /* DIVIDER */
+  .divider {
+    height: 1px;
+    background: var(--rule);
+    margin: 24px 0;
+  }
+
+  /* RESULT */
+  .result { display: none; }
+  .result.show { display: block; }
+
+  .result-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ink-light);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* PRIMARY OUTPUTS */
+  .primary-outputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .output-box {
+    border-radius: 10px;
+    padding: 16px;
+    position: relative;
+  }
+  .output-box.vp { background: var(--dark2); }
+  .output-box.sp { background: var(--dark); }
+  .output-box .ob-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+  .output-box.vp .ob-label { color: #888; }
+  .output-box.sp .ob-label { color: #666; }
+  .output-box .ob-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 28px;
+    font-weight: 700;
+  }
+  .output-box.vp .ob-val { color: var(--brand); }
+  .output-box.sp .ob-val { color: var(--white); }
+  .output-box .ob-sub {
+    font-size: 11px;
+    margin-top: 4px;
+  }
+  .output-box.vp .ob-sub { color: #666; }
+  .output-box.sp .ob-sub { color: #555; }
+  .copy-btn {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: rgba(255,255,255,0.08);
+    border: none;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #888;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: 'Inter', sans-serif;
+  }
+  .copy-btn:hover { background: rgba(255,255,255,0.15); color: #ccc; }
+  .copy-btn.copied { color: var(--brand); }
+
+  /* BREAKDOWN TABLE */
+  .breakdown {
+    background: var(--card-bg);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .breakdown-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--rule);
+    font-size: 13px;
+  }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-row .br-label { color: var(--ink-mid); }
+  .breakdown-row .br-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .breakdown-row.deduct .br-label { color: var(--red); }
+  .breakdown-row.deduct .br-val { color: var(--red); }
+  .breakdown-row.total {
+    background: var(--green-bg);
+    border-top: 1px solid var(--green-border);
+  }
+  .breakdown-row.total .br-label { color: var(--green); font-weight: 700; }
+  .breakdown-row.total .br-val { color: var(--green); font-size: 14px; }
+
+  /* VENDOR NET STATUS */
+  .vendor-net-badge {
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    margin-bottom: 14px;
+  }
+  .vendor-net-badge.ok {
+    background: var(--green-bg);
+    border: 1px solid var(--green-border);
+    color: var(--green);
+  }
+  .vendor-net-badge.over {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    color: var(--amber);
+  }
+  .vendor-net-badge .badge-icon { font-size: 16px; flex-shrink: 0; }
+  .vendor-net-badge strong { font-weight: 700; }
+
+  /* COMBINATIONS TABLE (mode 1) */
+  .combos-wrap { margin-bottom: 14px; }
+  .combos-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-light);
+    margin-bottom: 8px;
+    letter-spacing: 0.3px;
+  }
+  .combos-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .combos-table th {
+    padding: 7px 10px;
+    background: var(--dark2);
+    color: #888;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-align: right;
+  }
+  .combos-table th:first-child { text-align: left; border-radius: 6px 0 0 0; }
+  .combos-table th:last-child { border-radius: 0 6px 0 0; }
+  .combos-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--rule);
+    text-align: right;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-mid);
+  }
+  .combos-table td:first-child { text-align: left; font-family: 'Inter', sans-serif; font-size: 12px; }
+  .combos-table tr.best td { background: #F0F9F4; color: var(--ink); font-weight: 600; }
+  .combos-table tr.best td:first-child { color: var(--green); }
+  .combos-table tr:last-child td { border-bottom: none; }
+
+  /* MODE 2 EXTRA */
+  .calc-arrow {
+    text-align: center;
+    padding: 8px 0;
+    color: var(--ink-light);
+    font-size: 18px;
+  }
+
+  .info-note {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 11px;
+    color: var(--amber);
+    line-height: 1.6;
+    margin-bottom: 14px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--ink-light);
+  }
+  .empty-state .es-icon { font-size: 32px; margin-bottom: 12px; }
+  .empty-state .es-text { font-size: 13px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0 0 8px;font-size:12.5px"><a href="../dashboard.html" style="color:var(--navy)">&larr; All tools</a> &nbsp;·&nbsp; <a href="#" onclick="logout('../');return false" style="color:var(--navy)">Log out</a></p>
+  <div class="header">
+    <div class="logo">
+      <div class="logo-mark">RT</div>
+      <div>
+        <div class="logo-text">RATOO</div>
+        <div class="logo-sub">Pricing Calculator</div>
+      </div>
+    </div>
+    <div class="header-tag">GST @ 18% on CM</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab(1)">By Requested Payout</div>
+    <div class="tab" onclick="switchTab(2)">By Shop Price & Discount</div>
+  </div>
+
+  <div class="card">
+
+    <!-- ══════════════════════════════ MODE 1 ══════════════════════════════ -->
+    <div class="panel active" id="panel1">
+
+      <div class="gst-rate-badge">
+        <span class="label">Commission GST (SAC 997159)</span>
+        <span class="val">18% on CM &nbsp;·&nbsp; CGST 9% + SGST 9%</span>
+      </div>
+
+      <div class="input-group">
+        <label>Vendor's Requested Net Payout (₹)</label>
+        <div class="input-wrap">
+          <span class="input-prefix">₹</span>
+          <input type="number" id="m1_payout" placeholder="80" min="1" oninput="calcMode1()">
+        </div>
+      </div>
+
+      <div class="input-group">
+        <label>RATOO Commission Rate (%)</label>
+        <div class="input-wrap">
+          <input type="number" id="m1_comm" class="no-prefix has-suffix" placeholder="20" value="20" min="1" max="99" oninput="calcMode1()">
+          <span class="input-suffix">%</span>
+        </div>
+      </div>
+
+      <div class="round-toggle">
+        <label>Round SP to nearest</label>
+        <div class="toggle-pills">
+          <div class="pill active" data-round="1" onclick="setRound(this)">₹1</div>
+          <div class="pill" data-round="5" onclick="setRound(this)">₹5</div>
+          <div class="pill" data-round="10" onclick="setRound(this)">₹10</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="result" id="result1">
+
+        <div class="result-title">Best Whole-Number Combination</div>
+
+        <div class="primary-outputs">
+          <div class="output-box vp">
+            <div class="ob-label">SET AS VP IN SYSTEM</div>
+            <div class="ob-val" id="r1_vp">—</div>
+            <div class="ob-sub">Vendor Payable</div>
+            <button class="copy-btn" onclick="copyVal('r1_vp', this)">Copy</button>
+          </div>
+          <div class="output-box sp">
+            <div class="ob-label">SET AS SP FOR CUSTOMER</div>
+            <div class="ob-val" id="r1_sp">—</div>
+            <div class="ob-sub">Selling Price</div>
+            <button class="copy-btn" onclick="copyVal('r1_sp', this)">Copy</button>
+          </div>
+        </div>
+
+        <div class="vendor-net-badge" id="r1_badge">
+          <span class="badge-icon">✓</span>
+          <span id="r1_badge_text"></span>
+        </div>
+
+        <div class="breakdown">
+          <div class="breakdown-row">
+            <span class="br-label">VP (set in system)</span>
+            <span class="br-val" id="r1_b_vp">—</span>
+          </div>
+          <div class="breakdown-row deduct">
+            <span class="br-label">− Commission (<span id="r1_commrate">20</span>% on VP)</span>
+            <span class="br-val" id="r1_b_cm">—</span>
+          </div>
+          <div class="breakdown-row deduct">
+            <span class="br-label">− GST on Commission @ 18%</span>
+            <span class="br-val" id="r1_b_cg">—</span>
+          </div>
+          <div class="breakdown-row deduct" style="padding-left:28px; background:#FDF8F8;">
+            <span class="br-label" style="font-size:11px; color:#C0392B;">CGST 9%</span>
+            <span class="br-val" style="font-size:11px; color:#C0392B;" id="r1_b_cgst">—</span>
+          </div>
+          <div class="breakdown-row deduct" style="padding-left:28px; background:#FDF8F8; border-bottom: 1px solid var(--rule);">
+            <span class="br-label" style="font-size:11px; color:#C0392B;">SGST 9%</span>
+            <span class="br-val" style="font-size:11px; color:#C0392B;" id="r1_b_sgst">—</span>
+          </div>
+          <div class="breakdown-row total">
+            <span class="br-label">Vendor nets</span>
+            <span class="br-val" id="r1_b_net">—</span>
+          </div>
+        </div>
+
+        <div class="combos-wrap">
+          <div class="combos-title">All nearby combinations</div>
+          <table class="combos-table" id="r1_combos">
+            <thead>
+              <tr>
+                <th></th>
+                <th>VP</th>
+                <th>SP</th>
+                <th>CM</th>
+                <th>CG</th>
+                <th>Vendor nets</th>
+              </tr>
+            </thead>
+            <tbody id="r1_combo_body"></tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <div class="empty-state" id="empty1">
+        <div class="es-icon">🧮</div>
+        <div class="es-text">Enter the vendor's requested net payout<br>to find the best VP and SP combination.</div>
+      </div>
+
+    </div>
+
+    <!-- ══════════════════════════════ MODE 2 ══════════════════════════════ -->
+    <div class="panel" id="panel2">
+
+      <div class="gst-rate-badge">
+        <span class="label">Commission GST (SAC 997159)</span>
+        <span class="val">18% on CM &nbsp;·&nbsp; CGST 9% + SGST 9%</span>
+      </div>
+
+      <div class="input-group">
+        <label>Vendor's Shop Price (MRP in their shop) (₹)</label>
+        <div class="input-wrap">
+          <span class="input-prefix">₹</span>
+          <input type="number" id="m2_shop" placeholder="100" min="1" oninput="calcMode2()">
+        </div>
+      </div>
+
+      <div class="input-row">
+        <div class="input-group">
+          <label>Vendor's Discount to RATOO (%)</label>
+          <div class="input-wrap">
+            <input type="number" id="m2_discount" class="no-prefix has-suffix" placeholder="10" min="0" max="99" oninput="calcMode2()">
+            <span class="input-suffix">%</span>
+          </div>
+        </div>
+        <div class="input-group">
+          <label>RATOO Commission Rate (%)</label>
+          <div class="input-wrap">
+            <input type="number" id="m2_comm" class="no-prefix has-suffix" placeholder="20" value="20" min="1" max="99" oninput="calcMode2()">
+            <span class="input-suffix">%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="round-toggle">
+        <label>Round SP to nearest</label>
+        <div class="toggle-pills" id="round2_pills">
+          <div class="pill active" data-round="1" onclick="setRound2(this)">₹1</div>
+          <div class="pill" data-round="5" onclick="setRound2(this)">₹5</div>
+          <div class="pill" data-round="10" onclick="setRound2(this)">₹10</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="result" id="result2">
+
+        <div class="result-title">Pricing Result</div>
+
+        <div class="primary-outputs">
+          <div class="output-box vp">
+            <div class="ob-label">SET AS VP IN SYSTEM</div>
+            <div class="ob-val" id="r2_vp">—</div>
+            <div class="ob-sub">Vendor Payable</div>
+            <button class="copy-btn" onclick="copyVal('r2_vp', this)">Copy</button>
+          </div>
+          <div class="output-box sp">
+            <div class="ob-label">SET AS SP FOR CUSTOMER</div>
+            <div class="ob-val" id="r2_sp">—</div>
+            <div class="ob-sub">Selling Price</div>
+            <button class="copy-btn" onclick="copyVal('r2_sp', this)">Copy</button>
+          </div>
+        </div>
+
+        <div class="vendor-net-badge" id="r2_badge">
+          <span class="badge-icon">✓</span>
+          <span id="r2_badge_text"></span>
+        </div>
+
+        <div class="breakdown">
+          <div class="breakdown-row">
+            <span class="br-label">Shop Price (MRP)</span>
+            <span class="br-val" id="r2_b_shop">—</span>
+          </div>
+          <div class="breakdown-row deduct">
+            <span class="br-label">− Vendor Discount (<span id="r2_discrate">10</span>%)</span>
+            <span class="br-val" id="r2_b_disc">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="br-label">= VP (after discount)</span>
+            <span class="br-val" id="r2_b_vp_raw">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="br-label">+ RATOO Commission (<span id="r2_commrate">20</span>% on VP)</span>
+            <span class="br-val" id="r2_b_cm">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="br-label">= Raw SP (before rounding)</span>
+            <span class="br-val" id="r2_b_sp_raw">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="br-label">SP (rounded)</span>
+            <span class="br-val" id="r2_b_sp_rounded">—</span>
+          </div>
+          <div class="breakdown-row deduct">
+            <span class="br-label">− GST on Commission @ 18%</span>
+            <span class="br-val" id="r2_b_cg">—</span>
+          </div>
+          <div class="breakdown-row deduct" style="padding-left:28px; background:#FDF8F8;">
+            <span class="br-label" style="font-size:11px; color:#C0392B;">CGST 9%</span>
+            <span class="br-val" style="font-size:11px; color:#C0392B;" id="r2_b_cgst">—</span>
+          </div>
+          <div class="breakdown-row deduct" style="padding-left:28px; background:#FDF8F8; border-bottom:1px solid var(--rule);">
+            <span class="br-label" style="font-size:11px; color:#C0392B;">SGST 9%</span>
+            <span class="br-val" style="font-size:11px; color:#C0392B;" id="r2_b_sgst">—</span>
+          </div>
+          <div class="breakdown-row total">
+            <span class="br-label">Vendor nets after CG deduction</span>
+            <span class="br-val" id="r2_b_net">—</span>
+          </div>
+        </div>
+
+        <div class="info-note" id="r2_note" style="display:none;"></div>
+
+      </div>
+
+      <div class="empty-state" id="empty2">
+        <div class="es-icon">🏪</div>
+        <div class="es-text">Enter the vendor's shop price, their discount to RATOO,<br>and the commission rate to calculate VP and SP.</div>
+      </div>
+
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const GST_RATE = 0.18;
+  let roundTo1 = 1;
+  let roundTo2 = 1;
+
+  // ── UTILS ──────────────────────────────────────────────────────────────────
+
+  function fmt(n) {
+    return '₹\u00A0' + n.toFixed(2);
+  }
+
+  function roundNearest(val, nearest) {
+    return Math.round(val / nearest) * nearest;
+  }
+
+  function roundUp(val, nearest) {
+    return Math.ceil(val / nearest) * nearest;
+  }
+
+  function setRound(el) {
+    document.querySelectorAll('#panel1 .pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    roundTo1 = parseInt(el.dataset.round);
+    calcMode1();
+  }
+
+  function setRound2(el) {
+    document.querySelectorAll('#round2_pills .pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    roundTo2 = parseInt(el.dataset.round);
+    calcMode2();
+  }
+
+  function switchTab(n) {
+    document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', i === n - 1));
+    document.querySelectorAll('.panel').forEach((p, i) => p.classList.toggle('active', i === n - 1));
+  }
+
+  function copyVal(id, btn) {
+    const el = document.getElementById(id);
+    const text = el.textContent.replace(/[₹\s,]/g, '');
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1500);
+    });
+  }
+
+  // Vendor net from whole-number VP and SP
+  function vendorNet(vp, sp, commRate) {
+    const cm = sp - vp;
+    const cg = cm * GST_RATE;
+    return vp - cg;
+  }
+
+  // ── MODE 1 ─────────────────────────────────────────────────────────────────
+
+  function calcMode1() {
+    const requested = parseFloat(document.getElementById('m1_payout').value);
+    const commPct   = parseFloat(document.getElementById('m1_comm').value) / 100;
+
+    document.getElementById('r1_commrate').textContent = document.getElementById('m1_comm').value || '20';
+
+    if (!requested || requested <= 0 || !commPct) {
+      document.getElementById('result1').classList.remove('show');
+      document.getElementById('empty1').style.display = '';
+      return;
+    }
+
+    // Exact VP (decimal): vendor nets = VP - (SP-VP)*18% = VP - VP*commPct*18%
+    // vendor nets = VP * (1 - commPct * GST_RATE)
+    const exactVP = requested / (1 - commPct * GST_RATE);
+    const exactCM = exactVP * commPct;
+    const exactSP = exactVP + exactCM;
+
+    // Generate candidate combinations
+    const vpCandidates = [Math.floor(exactVP), Math.ceil(exactVP)];
+    const spCandidates = [];
+    const roundedSP = roundNearest(exactSP, roundTo1);
+    for (let offset = -2; offset <= 2; offset++) {
+      spCandidates.push(roundedSP + offset * roundTo1);
+    }
+
+    let combos = [];
+    for (const vp of vpCandidates) {
+      for (const sp of spCandidates) {
+        if (sp <= vp) continue;
+        const cm = sp - vp;
+        const cg = cm * GST_RATE;
+        const net = vp - cg;
+        const diff = net - requested;
+        // Only show where SP gives at least the requested commission rate
+        if (cm / vp < commPct * 0.5) continue;
+        combos.push({ vp, sp, cm, cg, net, diff });
+      }
+    }
+
+    // Sort: prefer vendor not losing (diff >= 0), then smallest absolute diff
+    combos.sort((a, b) => {
+      const aOk = a.diff >= -0.005;
+      const bOk = b.diff >= -0.005;
+      if (aOk && !bOk) return -1;
+      if (!aOk && bOk) return 1;
+      return Math.abs(a.diff) - Math.abs(b.diff);
+    });
+
+    // Dedupe
+    const seen = new Set();
+    combos = combos.filter(c => {
+      const key = `${c.vp}-${c.sp}`;
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    }).slice(0, 6);
+
+    const best = combos[0];
+    if (!best) return;
+
+    const cg = best.sp - best.vp;
+    const cgst = (cg * GST_RATE) / 2;
+    const sgst = cgst;
+    const totalCg = cg * GST_RATE;
+    const cm = best.sp - best.vp;
+
+    // Primary outputs
+    document.getElementById('r1_vp').textContent = best.vp;
+    document.getElementById('r1_sp').textContent = best.sp;
+
+    // Breakdown
+    document.getElementById('r1_b_vp').textContent  = fmt(best.vp);
+    document.getElementById('r1_b_cm').textContent  = '− ' + fmt(cm);
+    document.getElementById('r1_b_cg').textContent  = '− ' + fmt(totalCg);
+    document.getElementById('r1_b_cgst').textContent = '− ' + fmt(cgst);
+    document.getElementById('r1_b_sgst').textContent = '− ' + fmt(sgst);
+    document.getElementById('r1_b_net').textContent  = fmt(best.net);
+
+    // Badge
+    const badge = document.getElementById('r1_badge');
+    const diff = best.net - requested;
+    if (Math.abs(diff) < 0.01) {
+      badge.className = 'vendor-net-badge ok';
+      document.getElementById('r1_badge_text').innerHTML = `<strong>Exact match</strong> — Vendor nets exactly ₹${best.net.toFixed(2)}`;
+    } else if (diff > 0) {
+      badge.className = 'vendor-net-badge over';
+      document.getElementById('r1_badge_text').innerHTML = `Vendor nets <strong>₹${best.net.toFixed(2)}</strong> — ₹${diff.toFixed(2)} more than requested (rounding buffer)`;
+    } else {
+      badge.className = 'vendor-net-badge over';
+      document.getElementById('r1_badge_text').innerHTML = `Vendor nets <strong>₹${best.net.toFixed(2)}</strong> — ₹${Math.abs(diff).toFixed(2)} less than requested. Consider rounding SP up.`;
+    }
+
+    // Combos table
+    const tbody = document.getElementById('r1_combo_body');
+    tbody.innerHTML = '';
+    combos.forEach((c, i) => {
+      const tr = document.createElement('tr');
+      if (i === 0) tr.className = 'best';
+      const diffSign = c.diff >= 0 ? '+' : '';
+      tr.innerHTML = `
+        <td>${i === 0 ? '★ Best' : `Option ${i + 1}`}</td>
+        <td>₹${c.vp}</td>
+        <td>₹${c.sp}</td>
+        <td>₹${(c.sp - c.vp).toFixed(2)}</td>
+        <td>₹${(c.cg).toFixed(2)}</td>
+        <td>₹${c.net.toFixed(2)} <span style="color:${c.diff >= 0 ? 'var(--green)' : 'var(--red)'}; font-size:10px;">(${diffSign}${c.diff.toFixed(2)})</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById('result1').classList.add('show');
+    document.getElementById('empty1').style.display = 'none';
+  }
+
+  // ── MODE 2 ─────────────────────────────────────────────────────────────────
+
+  function calcMode2() {
+    const shopPrice  = parseFloat(document.getElementById('m2_shop').value);
+    const discountPct = parseFloat(document.getElementById('m2_discount').value) / 100;
+    const commPct    = parseFloat(document.getElementById('m2_comm').value) / 100;
+
+    document.getElementById('r2_discrate').textContent  = document.getElementById('m2_discount').value || '10';
+    document.getElementById('r2_commrate').textContent  = document.getElementById('m2_comm').value || '20';
+
+    if (!shopPrice || shopPrice <= 0 || isNaN(discountPct) || !commPct) {
+      document.getElementById('result2').classList.remove('show');
+      document.getElementById('empty2').style.display = '';
+      return;
+    }
+
+    const discount   = shopPrice * discountPct;
+    const rawVP      = shopPrice - discount;         // exact VP (may be decimal)
+    const vpWhole    = Math.round(rawVP);            // whole number VP
+    const rawCM      = vpWhole * commPct;
+    const rawSP      = vpWhole + rawCM;
+    const spRounded  = roundNearest(rawSP, roundTo2);
+    const finalSP    = spRounded <= vpWhole ? vpWhole + roundTo2 : spRounded;
+
+    const actualCM   = finalSP - vpWhole;
+    const cg         = actualCM * GST_RATE;
+    const cgst       = cg / 2;
+    const sgst       = cg / 2;
+    const vendorNets = vpWhole - cg;
+
+    // Outputs
+    document.getElementById('r2_vp').textContent = vpWhole;
+    document.getElementById('r2_sp').textContent = finalSP;
+
+    document.getElementById('r2_b_shop').textContent      = fmt(shopPrice);
+    document.getElementById('r2_b_disc').textContent      = '− ' + fmt(discount);
+    document.getElementById('r2_b_vp_raw').textContent    = fmt(rawVP);
+    document.getElementById('r2_b_cm').textContent        = '+ ' + fmt(rawCM);
+    document.getElementById('r2_b_sp_raw').textContent    = fmt(rawSP);
+    document.getElementById('r2_b_sp_rounded').textContent = fmt(finalSP);
+    document.getElementById('r2_b_cg').textContent        = '− ' + fmt(cg);
+    document.getElementById('r2_b_cgst').textContent      = '− ' + fmt(cgst);
+    document.getElementById('r2_b_sgst').textContent      = '− ' + fmt(sgst);
+    document.getElementById('r2_b_net').textContent       = fmt(vendorNets);
+
+    // Badge
+    const badge = document.getElementById('r2_badge');
+    badge.className = 'vendor-net-badge ok';
+    document.getElementById('r2_badge_text').innerHTML =
+      `Vendor nets <strong>₹${vendorNets.toFixed(2)}</strong> after CG deduction`;
+
+    // Note if VP was rounded
+    const note = document.getElementById('r2_note');
+    if (Math.abs(rawVP - vpWhole) > 0.005) {
+      note.style.display = '';
+      note.innerHTML = `Raw VP after discount = ₹${rawVP.toFixed(2)} → rounded to whole number ₹${vpWhole}. 
+        Difference of ₹${Math.abs(rawVP - vpWhole).toFixed(2)} absorbed in rounding.`;
+    } else {
+      note.style.display = 'none';
+    }
+
+    document.getElementById('result2').classList.add('show');
+    document.getElementById('empty2').style.display = 'none';
+  }
+</script>
+</body>
+</html>
