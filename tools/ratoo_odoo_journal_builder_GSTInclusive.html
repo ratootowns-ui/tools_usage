@@ -1,0 +1,948 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ratoo CSV → Odoo Journal Builder v4.0</title>
+<script src="../assets/auth.js"></script>
+<script>requireLogin("../");</script>
+<style>
+*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;background:#f5f6f8;color:#222;margin:0}
+.wrap{max-width:1250px;margin:24px auto;padding:0 18px}.card{background:#fff;border:1px solid #ddd;border-radius:10px;padding:18px;margin:14px 0;box-shadow:0 1px 3px #0001}
+h1{margin:0 0 6px}.sub{color:#666;margin:0 0 18px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+label{font-size:12px;color:#555;display:block;margin:0 0 4px}input,select{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;background:#fff}
+button{padding:10px 15px;border:0;border-radius:7px;cursor:pointer;margin:5px 5px 5px 0}.primary{background:#222;color:#fff}.secondary{background:#e9eaed}.danger{background:#fce8e6;color:#a50e0e}
+textarea{width:100%;min-height:180px;font:12px monospace;padding:10px;border:1px solid #bbb;border-radius:6px}
+.small{font-size:12px;color:#666}.good{color:#137333}.bad{color:#b42318}.warn{color:#9a6700}
+.pills{display:flex;gap:8px;flex-wrap:wrap}.pill{background:#eee;border-radius:14px;padding:5px 9px;font-size:12px}
+.tablewrap{overflow:auto;max-height:520px;border:1px solid #ddd}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:right}th{position:sticky;top:0;background:#f1f2f4}th:first-child,td:first-child{text-align:left}
+details{margin-top:10px}.note{padding:10px;background:#fff8e1;border:1px solid #eed28a;border-radius:7px;font-size:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.grid{grid-template-columns:1fr}}
+/* ── TABS ── */
+.maintabs{display:flex;gap:0;border-bottom:2px solid #ddd;margin-bottom:0}
+.maintab{padding:10px 22px;font-size:14px;font-weight:600;color:#888;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .15s;user-select:none}
+.maintab:hover{color:#444}
+.maintab.active{color:#222;border-bottom-color:#222}
+.tabpanel{display:none}.tabpanel.active{display:block}
+/* ── PAYOUT ── */
+.payout-vendor-row{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr 1fr 1fr;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid #eee;font-size:12px}
+.payout-vendor-row.header{background:#f1f2f4;font-weight:700;font-size:11px;color:#555;border-radius:6px 6px 0 0}
+.payout-vendor-row:last-child{border-bottom:none}
+.payout-vendor-row input[type=number]{padding:5px 7px;font-size:12px;width:100%}
+.payout-summary-box{background:#f8f9fb;border:1px solid #ddd;border-radius:8px;padding:14px;margin-top:14px;font-size:13px}
+.payout-summary-box table{width:100%;font-size:12px}
+.payout-summary-box td{padding:4px 8px;border-bottom:1px solid #eee}
+.payout-summary-box td:last-child{text-align:right;font-family:monospace}
+.payout-summary-box tr:last-child td{border-bottom:none;font-weight:700}
+.green{color:#137333}.red{color:#b42318}
+/* TDS DEPOSIT */
+.tds-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<p style="margin:0 0 8px;font-size:12.5px"><a href="../dashboard.html" style="color:var(--navy)">&larr; All tools</a> &nbsp;·&nbsp; <a href="#" onclick="logout('../');return false" style="color:var(--navy)">Log out</a></p>
+<h1>Ratoo → Odoo Journal Builder v4.0</h1>
+<p class="sub" style="margin-bottom:10px">Three tools in one: Order Journals · Vendor Payout Journals · Monthly TDS Deposit</p>
+<div class="maintabs">
+  <div class="maintab active" onclick="switchMainTab('orders',this)">Order Journals</div>
+  <div class="maintab" onclick="switchMainTab('payout',this)">Vendor Payout</div>
+  <div class="maintab" onclick="switchMainTab('tds',this)">TDS Deposit</div>
+</div>
+<div class="tabpanel active" id="tab-orders">
+<p class="sub" style="margin-top:12px">Upload the Ratoo OrdersList CSV. The tool reads only <b>AdditionalInfo</b> and <b>OrderPaymentInfo</b> for accounting calculations, while using PK/SK/OrderStatus as order metadata.</p>
+
+<div class="card">
+<h3>1. Upload CSV</h3>
+<input type="file" id="file" accept=".csv,text/csv" multiple onchange="fileChosen()">
+<p id="fileStatus" class="small">Expected columns: PK, SK, AdditionalInfo, OrderAmount, OrderPaymentInfo, OrderStatus, OrderUser, StoreName, RunnerId. StoreName and RunnerId are optional. You can select multiple CSV files at once — they will be merged before processing.</p><div id="progress" class="small"></div>
+<div>
+<button class="primary" onclick="processFile()">Process CSV</button>
+<button class="secondary" onclick="loadAttachedExample()">Load a sample record</button>
+<button class="secondary" onclick="clearAll()">Clear</button>
+</div>
+<div class="note">
+<b>Accounting logic locked into this version:</b>
+OrderItems[].ItemQuantity is the quantity. Unit SP = ItemVariant.SP. Unit VP = ItemVariant.VP. Commission = SP − VP. CommissionPercent and all discount fields are ignored. Customer item GST comes from BillInfo. Ratoo commission GST = 18% of commission. <b>Unregistered vendors (default):</b> Item GST is booked as RCM pass-through liability (112216); Net Vendor Payable = VP − Commission GST − Item GST. <b>Registered vendors (GST-inclusive stores list):</b> Item GST stays inside VP — no separate item GST line; Net Vendor Payable = VP − Commission GST only; vendor remits item GST to govt themselves. (TCS under GST Section 52, if applicable, is not yet modeled — confirm separately.)
+</div>
+</div>
+
+<div class="card">
+<h3>2. Processing controls</h3>
+<div class="grid">
+<div><label>Process statuses</label><select id="statusFilter"><option value="DELIVERED" selected>DELIVERED only</option><option value="ALL">All statuses</option><option value="DELIVERED,CANCELLED">DELIVERED + CANCELLED</option></select></div>
+<div><label>Commission GST rate %</label><input id="commissionRate" type="number" step="0.01" value="18"></div>
+<div><label>Journal</label><input id="journal" value="Miscellaneous Operations"></div>
+<div><label>Rounding tolerance</label><input id="tolerance" type="number" step="0.01" value="0.01"></div>
+</div>
+<div style="margin-top:12px"><label>GST-inclusive stores (SP and VP already include item GST)</label>
+<textarea id="gstInclusiveStores" style="min-height:60px">STORE#17, Arun Ice Creams</textarea>
+<p class="small">One store per line: <code>StorePK, name</code> (name is optional; <code>17</code> alone also works). For these stores only, the item GST is carved out of VP so it isn't booked twice. All other stores are processed exactly as before.</p></div>
+</div>
+
+<div class="card">
+<h3>3. Odoo account mapping</h3>
+<div class="grid">
+<div><label>Razorpay / online collection</label><input id="razorpay" value="100201 Bank Account"></div>
+<div><label>COD / cash collection</label><input id="cod" value="10025 DP Control Account"></div>
+<div><label>Fallback collection</label><input id="fallback" value="100201 Bank Account"></div>
+<div><label>Vendor payable</label><input id="vendor" value="112211 Vendor Payable"></div>
+<div><label>Commission income</label><input id="commission" value="4002 Commission Income"></div>
+<div><label>Commission GST</label><input id="commissionGst" value="112214 Output GST - Commission"></div>
+<div><label>Delivery income</label><input id="delivery" value="4003 Delivery Charges Income"></div>
+<div><label>Delivery GST</label><input id="deliveryGst" value="112217 Output GST - Delivery"></div>
+<div><label>Rain income</label><input id="rain" value="4005 Rain Surge Income"></div>
+<div><label>Rain GST</label><input id="rainGst" value="112220 Output GST - Rain"></div>
+<div><label>Packing income</label><input id="packing" value="4006 Packing Fee Income"></div>
+<div><label>Packing GST</label><input id="packingGst" value="112221 Output GST - Packing"></div>
+<div><label>Outside-area income</label><input id="outside" value="4007 Outside Service Area Income"></div>
+<div><label>Outside-area GST</label><input id="outsideGst" value="112222 Output GST - Outside"></div>
+<div><label>Platform fee income</label><input id="platform" value="4004 Platform Fee Income"></div>
+<div><label>Platform GST</label><input id="platformGst" value="112218 Output GST - Platform"></div>
+<div><label>Item GST (pass-through to vendor)</label><input id="itemGst" value="112216 RCM GST Payable"></div>
+<div><label>Round-off gain (Other Income)</label><input id="roundoffGain" value="Round Off Gain"></div>
+<div><label>Round-off loss (Other Expense)</label><input id="roundoffLoss" value="Round Off Loss"></div>
+</div>
+<p class="small">Use the exact account codes/names from your Odoo chart of accounts. Odoo identifies accounts by their configured code/name.</p>
+</div>
+
+<div class="card">
+<h3>4. DP (Delivery Partner) mapping</h3>
+<p class="small">Maps each order's RunnerId (COD orders only) to a human-readable DP Name for the Journal Items / Partner column. One pair per line: <code>RunnerId, DP Name</code>. This is resolved when you click Download Odoo CSV, not during Process CSV — edit it any time after processing without needing to reprocess. To make a change permanent for next time, ask to have this textarea's default value updated in the tool file.</p>
+<textarea id="dpMapping" style="min-height:90px">RUNNER#6381811784, M.Hariharan
+RUNNER#7871992065, A.Maruthu pandi
+RUNNER#7904295442, Nagarajan.M
+RUNNER#8056909822, Manikandan.R
+RUNNER#8098837439, G.Selva kumar
+RUNNER#8270083642, M.Manoth Kumar
+RUNNER#8610333753, K.Veeramanikandan
+RUNNER#8682895461, M.Pradeep
+RUNNER#8838617506, A.Madurai Veeran
+RUNNER#9787315300, M.Varathamani
+RUNNER#9789183116, Jaga
+RUNNER#9790644963, N.Dhanabalan
+RUNNER#9791717121, R.RAMADHASS
+RUNNER#8610464892, S.Sangeetha
+RUNNER#9994948745, Selva Ganapathy
+RUNNER#9786617524, B.RAVI
+RUNNER#9080259457, K.Raja
+RUNNER#9787077716, A.Kuralarasan
+RUNNER#8754061260, M.RajaRajeshwari
+RUNNER#9597001880, M.Rithickganesh
+RUNNER#8610831353, Ajithkumar
+RUNNER#8939795686, K.Aathiprabhu
+RUNNER#7708919645, Kandha Vel 
+RUNNER#8525918929, M.Prabhaharan</textarea>
+</div>
+
+<div class="card">
+<h3>5. Results</h3>
+<div id="summary" class="pills"></div>
+<div id="errors" class="small" style="margin-top:8px"></div>
+<div class="tablewrap" style="margin-top:12px">
+<table><thead><tr>
+<th>Order</th><th>Status</th><th>Payment</th><th>SP</th><th>VP</th><th>Commission</th><th>Commission GST</th><th>Vendor Payable</th><th>Item GST</th><th>Fees</th><th>Fee GST</th><th>Paid</th><th>Debit</th><th>Credit</th><th>Status</th>
+</tr></thead><tbody id="tbody"></tbody></table>
+</div>
+<button class="primary" id="odooBtn" disabled onclick="downloadOdoo()">Download Odoo CSV</button>
+<button class="secondary" id="reconBtn" disabled onclick="downloadRecon()">Download Reconciliation CSV</button>
+</div>
+
+<div class="card">
+<details><summary><b>What the generated Odoo entry looks like</b></summary>
+<p class="small">For each order, the first row contains Reference/Date/Journal and the following rows leave those three fields blank, so the rows are grouped as one journal entry. This follows Odoo's documented import structure. Debit/Credit cells contain only positive values, with the unused side blank. The Vendor Payable and Item GST lines carry the vendor's StoreName as their partner; the Customer Collection line carries the RunnerId as its partner when payment mode is COD/cash (collection account is DP Control Account).</p>
+<pre class="small">-- Unregistered vendors (default) --
+Dr Collection Account                 Customer Paid
+Dr Round Off Loss (if collected &lt; calculated)
+    Cr Vendor Payable                 VP - Commission GST - Item GST
+    Cr RCM GST Payable (112216)       BillInfo.itemGstTotal (pass-through, RATOO remits)
+    Cr Ratoo Commission Income        SP - VP
+    Cr GST on Commission              Commission × 18%
+    Cr Delivery / other fee income    Applicable fee
+    Cr GST on fee                     Applicable fee GST
+    Cr Round Off Gain (if collected &gt; calculated)
+
+-- Registered vendors (GST-inclusive stores list) --
+Dr Collection Account                 Customer Paid
+    Cr Vendor Payable                 VP - Commission GST (item GST stays inside VP)
+    Cr Ratoo Commission Income        SP - VP
+    Cr GST on Commission              Commission × 18%
+    Cr Delivery / other fee income    Applicable fee
+    Cr GST on fee                     Applicable fee GST
+    (No item GST line — vendor remits to govt themselves via their own GSTR-1)</pre>
+</details>
+</div>
+</div>
+</div><!-- /tab-orders -->
+
+<!-- ══════════════ TAB 2: VENDOR PAYOUT ══════════════ -->
+<div class="tabpanel" id="tab-payout">
+
+<div class="card">
+<h3>1. Upload Orders CSV for Payout Period</h3>
+<input type="file" id="payoutFile" accept=".csv,text/csv" multiple onchange="payoutFileChosen()">
+<p id="payoutFileStatus" class="small">Same CSV format as Order Journals tab. You can select multiple CSV files — they will be merged before processing. Upload orders for the payout period (weekly or 10-day window).</p>
+<div>
+  <button class="primary" onclick="processPayoutFile()">Process CSV</button>
+  <button class="secondary" onclick="clearPayout()">Clear</button>
+</div>
+<div id="payoutProgress" class="small"></div>
+</div>
+
+<div class="card">
+<h3>2. Payout Settings</h3>
+<div class="grid">
+  <div><label>Period From</label><input type="date" id="payoutFrom" onchange="payoutRecords.length&&buildPayoutSummary()"></div>
+  <div><label>Period To</label><input type="date" id="payoutTo" onchange="payoutRecords.length&&buildPayoutSummary()"></div>
+  <div><label>TDS Rate %</label><input type="number" id="tdsRate" value="0.1" step="0.01"></div>
+  <div><label>Commission GST Rate %</label><input type="number" id="payoutCommRate" value="18" step="0.01"></div>
+  <div><label>Journal</label><input id="payoutJournal" value="Miscellaneous Operations"></div>
+  <div><label>Payment Mode</label><select id="payoutMode"><option value="NEFT">NEFT</option><option value="UPI">UPI</option><option value="CASH">CASH</option></select></div>
+  <div><label>Payment Paid Date</label><input type="date" id="payoutPaidDate"></div>
+</div>
+</div>
+
+<div class="card">
+<h3>3. Odoo Account Mapping (Payout)</h3>
+<div class="grid">
+  <div><label>Vendor Payable</label><input id="p_vendor" value="112211 Vendor Payable"></div>
+  <div><label>Bank (payout source)</label><input id="p_bank" value="100201 Bank Account"></div>
+  <div><label>TDS Payable 194O</label><input id="p_tds" value="200501 TDS Payable 194O"></div>
+</div>
+</div>
+
+<div class="card">
+<h3>4. Vendor Payout Summary</h3>
+<p class="small" id="payoutSummaryNote">Process a CSV above to see vendor-wise payout breakdown.</p>
+<div id="payoutVendorList"></div>
+<div style="margin-top:12px">
+  <button class="primary" id="payoutDownloadBtn" disabled onclick="downloadPayoutCsv()">Download Payout Journal CSV</button>
+</div>
+</div>
+
+<div class="card">
+<details><summary><b>What the generated Payout entry looks like (per vendor)</b></summary>
+<pre class="small">-- TDS Entry --
+Dr  112211 Vendor Payable        TDS u/s 194O [period]         tds_amount
+    Cr  200501 TDS Payable 194O  TDS on gross SP @ 0.1%        tds_amount
+
+-- Settlement Payment Entry --
+Dr  112211 Vendor Payable        Weekly payout [period]        net_payout
+    Cr  100201 Bank Account      NEFT/UPI to [vendor]          net_payout
+
+Net Payout = Σ VP − Σ CG (booked at order time) − TDS
+TDS Base   = Σ Gross SP (total customer-facing price)</pre>
+</details>
+</div>
+
+</div><!-- /tab-payout -->
+
+<!-- ══════════════ TAB 3: TDS DEPOSIT ══════════════ -->
+<div class="tabpanel" id="tab-tds">
+
+<div class="card">
+<h3>Monthly TDS Deposit to Government</h3>
+<p class="small">Generate the 2-line Odoo journal entry for TDS deposited to Income Tax Dept by the 7th of the following month. Enter the total TDS collected from all vendor payouts in the month and the challan number after making the deposit.</p>
+
+<div class="tds-grid">
+  <div><label>Month (YYYY-MM)</label><input type="month" id="tdsMonth"></div>
+  <div><label>Total TDS Collected (₹)</label><input type="number" id="tdsTotalAmt" step="0.01" placeholder="0.00"></div>
+  <div><label>Challan Number</label><input type="text" id="tdsChallan" placeholder="CIN/Challan No."></div>
+  <div><label>Deposit Date</label><input type="date" id="tdsDepositDate"></div>
+  <div><label>Journal</label><input id="tdsJournal" value="Miscellaneous Operations"></div>
+  <div><label>Bank Account</label><input id="tdsBank" value="100201 Bank Account"></div>
+</div>
+<div><label>TDS Payable Account</label><input id="tdsPayableAcct" value="200501 TDS Payable 194O" style="max-width:320px"></div>
+
+<div class="payout-summary-box" id="tdsPreview" style="margin-top:16px;display:none">
+  <b>Preview — Journal Entry</b>
+  <table id="tdsPreviewTable" style="margin-top:8px"></table>
+</div>
+
+<div style="margin-top:14px">
+  <button class="primary" onclick="previewTdsDeposit()">Preview Entry</button>
+  <button class="primary" id="tdsDownloadBtn" disabled onclick="downloadTdsDeposit()">Download TDS Deposit CSV</button>
+</div>
+</div>
+
+<div class="card">
+<details><summary><b>What the TDS Deposit entry looks like</b></summary>
+<pre class="small">Dr  200501 TDS Payable 194O    TDS deposit [month] Challan [no]    total_tds
+    Cr  100201 Bank Account    TDS deposit [month] Challan [no]    total_tds
+
+This closes 200501 TDS Payable to zero for the month.
+Run this once per month after depositing via challan on the IT portal.</pre>
+</details>
+</div>
+
+</div><!-- /tab-tds -->
+
+
+<script>
+let records=[], results=[], odooLines=[];
+
+function un(v){
+  if(v===null||v===undefined)return null;
+  if(typeof v!=="object")return v;
+  if(Object.prototype.hasOwnProperty.call(v,"S"))return v.S;
+  if(Object.prototype.hasOwnProperty.call(v,"N"))return Number(v.N);
+  if(Object.prototype.hasOwnProperty.call(v,"BOOL"))return v.BOOL;
+  if(Object.prototype.hasOwnProperty.call(v,"NULL"))return null;
+  if(Object.prototype.hasOwnProperty.call(v,"M"))return un(v.M);
+  if(Object.prototype.hasOwnProperty.call(v,"L"))return v.L.map(un);
+  if(Array.isArray(v))return v.map(un);
+  const o={}; for(const k in v)o[k]=un(v[k]); return o;
+}
+function num(v){return Number(v)||0}
+function money(v){return Math.round((num(v)+Number.EPSILON)*100)/100}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function csvParse(text){
+  const rows=[]; let row=[], cell="", q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){
+      if(ch=='"'){
+        if(text[i+1]=='"'){cell+='"';i++}else q=false;
+      }else cell+=ch;
+    }else{
+      if(ch=='"')q=true;
+      else if(ch==','){row.push(cell);cell=""}
+      else if(ch=='\n'){row.push(cell);rows.push(row);row=[];cell=""}
+      else if(ch=='\r'){}
+      else cell+=ch;
+    }
+  }
+  if(cell.length||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+function csvObjects(text){
+  const rows=csvParse(text);
+  if(!rows.length)throw Error("CSV is empty.");
+  const headers=rows[0].map(x=>x.replace(/^\uFEFF/,"").trim());
+  return rows.slice(1).filter(r=>r.some(x=>x!=="")).map(r=>{
+    const o={}; headers.forEach((h,i)=>o[h]=(r[i]!==undefined?r[i]:"")); return o;
+  });
+}
+function parseDdb(s){if(!s)throw Error("Empty JSON field.");return un(JSON.parse(s))}
+function getStatusFilter(){return document.getElementById("statusFilter").value}
+function getOrderDate(logs){
+  const d=(logs&&logs.ORDERED)||(logs&&logs.DELIVERED)||(logs&&logs.DRAFT);
+  if(!d)return new Date().toISOString().slice(0,10);
+  const x=new Date(d); return isNaN(x)?String(d).slice(0,10):x.toISOString().slice(0,10);
+}
+function account(id){return document.getElementById(id).value.trim()}
+function paymentInfo(pi,logs){
+  const p=(pi&&pi.PaymentInfo);
+  if((p&&p.PaymentMode)) return p.PaymentMode;
+  if(num((logs&&logs.CustomerPayCash))>0) return "cod";
+  if(num((logs&&logs.CustomerPayOnline))>0) return "online";
+  return "unknown";
+}
+function collectionAccount(mode){
+  if(mode==="razorpay"||mode==="online")return account("razorpay");
+  if(mode==="cod"||mode==="cash")return account("cod");
+  return account("fallback");
+}
+function getCharges(b){
+  const out={DELIVERY:[0,0],RAIN:[0,0],PACKING:[0,0],OUTSIDE_VENDOR:[0,0],PLATFORM:[0,0]};
+  const hasPlatformCharges=!!(b.platformCharges&&b.platformCharges.length);
+  for(const x of (b.platformCharges||[])){
+    const t=x.feeType||"";
+    if(!out[t])out[t]=[0,0];
+    out[t][0]+=num((x.taxable!==undefined?x.taxable:x.amount));
+    out[t][1]+=num(x.gst);
+  }
+  // Per-type platformCharges entries are authoritative when present (BillInfo top-level totals like
+  // platformGstTotal have been observed to be mislabeled/duplicated and not trustworthy per fee type).
+  // Only fall back to the top-level BillInfo totals when platformCharges is missing entirely.
+  if(!hasPlatformCharges){
+    if(b.deliveryFee!==undefined)out.DELIVERY[0]=num(b.deliveryFee);
+    if(b.deliveryGstTotal!==undefined)out.DELIVERY[1]=num(b.deliveryGstTotal);
+    if(b.rainFee!==undefined)out.RAIN[0]=num(b.rainFee);
+    if(b.weatherConditionFee!==undefined && !out.RAIN[0])out.RAIN[0]=num(b.weatherConditionFee);
+    if(b.packingFee!==undefined)out.PACKING[0]=num(b.packingFee);
+    if(b.outsideServiceFee!==undefined)out.OUTSIDE_VENDOR[0]=num(b.outsideServiceFee);
+    if(b.platformFee!==undefined)out.PLATFORM[0]=num(b.platformFee);
+    if(b.platformGstTotal!==undefined)out.PLATFORM[1]=num(b.platformGstTotal);
+  }
+  return out;
+}
+// Cross-checks the GST math already present on each raw entry (item or fee line) against itself —
+// does not change any posted value, only flags entries where the source data is internally inconsistent.
+function checkGstEntries(entries,label,ref,tol,errors){
+  for(const x of (entries||[])){
+    const name=x.feeType||x.id||x.SK||"";
+    const taxable=num(x.taxable), gstRate=num(x.gstRate), gst=num(x.gst), cgst=num(x.cgst), sgst=num(x.sgst);
+    if(gstRate){
+      const expected=money(taxable*gstRate/100);
+      if(Math.abs(money(expected-gst))>tol){
+        errors.push(ref+" "+label+" "+name+": GST expected ₹"+expected.toFixed(2)+" (₹"+taxable.toFixed(2)+" × "+gstRate+"%) but reported ₹"+gst.toFixed(2));
+      }
+    }
+    if((cgst||sgst) && Math.abs(money(cgst+sgst-gst))>tol){
+      errors.push(ref+" "+label+" "+name+": CGST+SGST (₹"+money(cgst+sgst).toFixed(2)+") does not equal GST (₹"+gst.toFixed(2)+")");
+    }
+  }
+}
+function addLine(arr,acct,label,debit,credit,partner,resolveDp){
+  debit=money(debit);credit=money(credit);
+  if(debit===0&&credit===0)return;
+  arr.push({acct,label,debit,credit,partner:partner||"",resolveDp:!!resolveDp});
+}
+function fileChosen(){
+  var files=document.getElementById("file").files;
+  var el=document.getElementById("fileStatus");
+  if(!files.length){el.textContent="No file selected.";return;}
+  if(files.length===1){
+    el.innerHTML='<span class="good">Selected: '+esc(files[0].name)+' ('+Math.round(files[0].size/1024)+' KB)</span>';
+  } else {
+    const names=Array.from(files).map(f=>esc(f.name)+'&nbsp;('+Math.round(f.size/1024)+' KB)').join(' · ');
+    el.innerHTML='<span class="good">'+files.length+' files selected: '+names+'</span>';
+  }
+  document.getElementById("progress").textContent="Ready. Click Process CSV.";
+}
+function processFile(){
+  try{
+    var files=document.getElementById("file").files;
+    if(!files.length){showError("Choose at least one CSV file first.");return;}
+    document.getElementById("progress").innerHTML='<span class="warn">Reading '+files.length+' file(s)…</span>';
+    var allRecords=[];
+    var loaded=0;
+    var errors=[];
+    Array.from(files).forEach(function(f,idx){
+      if(f.size>25*1024*1024){errors.push(f.name+": file too large (>25 MB)");loaded++;if(loaded===files.length)finishLoad();return;}
+      var reader=new FileReader();
+      reader.onerror=function(){errors.push(f.name+": could not read file");loaded++;if(loaded===files.length)finishLoad();};
+      reader.onload=function(){
+        try{
+          var rows=csvObjects(reader.result);
+          if(!rows.length){errors.push(f.name+": no data rows found");loaded++;if(loaded===files.length)finishLoad();return;}
+          var cols=Object.keys(rows[0]);
+          if(cols.indexOf("AdditionalInfo")<0||cols.indexOf("OrderPaymentInfo")<0){
+            errors.push(f.name+": required columns not found (found: "+cols.join(", ")+")");
+          } else {
+            allRecords=allRecords.concat(rows);
+          }
+        }catch(e){errors.push(f.name+": "+(e&&e.message?e.message:String(e)));}
+        loaded++;if(loaded===files.length)finishLoad();
+      };
+      reader.readAsText(f);
+    });
+    function finishLoad(){
+      if(errors.length)showError(errors.join(" | "));
+      if(!allRecords.length){if(!errors.length)showError("No valid records found across all files.");return;}
+      // Deduplicate by SK
+      const seen=new Set();
+      records=allRecords.filter(r=>{if(seen.has(r.SK))return false;seen.add(r.SK);return true;});
+      const dupes=allRecords.length-records.length;
+      document.getElementById("progress").innerHTML='<span class="warn">Processing '+records.length+' rows'+( dupes?' ('+dupes+' duplicate SKs removed)':'')+' from '+files.length+' file(s)…</span>';
+      processRecords();
+      document.getElementById("progress").innerHTML='<span class="good">Finished — '+records.length+' records from '+files.length+' file(s)'+(dupes?' · '+dupes+' duplicates removed':'')+'. </span>'+(errors.length?'<span class="warn"> Warnings: '+errors.join(' | ')+'</span>':'');
+    }
+  }catch(e){showError((e&&e.message)?e.message:String(e));}
+}
+function processRecords(){
+  const filter=getStatusFilter();
+  const allowed=filter==="ALL"?null:new Set(filter.split(","));
+  const gstInclusiveStores=new Set((document.getElementById("gstInclusiveStores").value||"").split(/\r?\n/)
+    .map(l=>l.split(",")[0].trim().toUpperCase()).filter(Boolean).map(k=>/^\d+$/.test(k)?"STORE#"+k:k));
+  results=[];odooLines=[];
+  const errors=[];
+  for(let i=0;i<records.length;i++){
+    const row=records[i];
+    try{
+      const ai=parseDdb(row.AdditionalInfo);
+      const pi=parseDdb(row.OrderPaymentInfo);
+      const status=(row.OrderStatus||"").trim().toUpperCase();
+      if(allowed&&!allowed.has(status))continue;
+      const b=pi.BillInfo||{};
+      const logs=pi.OrderLogs||{};
+      const items=ai.OrderItems||[];
+      if(!items.length)throw Error("No OrderItems");
+      let sp=0,vp=0;
+      const detail=[];
+      for(const it of items){
+        const iv=it.ItemVariant||{};
+        const qty=num(it.ItemQuantity); // AGREED: ONLY ItemQuantity
+        const unitSp=num(iv.SP);        // unit SP, not ItemPrice when it is a line total
+        const unitVp=num(iv.VP);
+        sp+=unitSp*qty; vp+=unitVp*qty;
+        detail.push({id:it.SK||"",name:iv.Name||"",qty,unitSp,unitVp,lineSp:unitSp*qty,lineVp:unitVp*qty});
+      }
+      sp=money(sp);vp=money(vp);
+      const billSp=money(b.itemTaxableTotal);
+      let spDiff=money(sp-billSp);
+      const commission=money(sp-vp);
+      const commissionRate=num(document.getElementById("commissionRate").value)/100;
+      const commissionGst=money(commission*commissionRate);
+      const itemGst=money(b.itemGstTotal);
+      // AGREED: commission is already retained inside SP-VP; only commission GST is deducted from VP.
+      let vendorPayable=money(vp-commissionGst);
+      // GST-INCLUSIVE STORES = REGISTERED GST VENDORS:
+      // SP and VP already contain item GST inside them. Since the vendor is registered,
+      // they remit item GST to govt themselves — RATOO does not book RCM.
+      // Item GST stays INSIDE Vendor Payable — no separate item GST credit line.
+      // Vendor Payable = VP − CG only. No itemGst deduction, no itemGst journal line.
+      // For unregistered vendors (not in this list): item GST is carved out as a separate
+      // RCM pass-through liability line (112216), deducted from vendor payout.
+      const storeInclusive=gstInclusiveStores.has((row.PK||"").trim().toUpperCase());
+      if(storeInclusive){
+        spDiff=money(sp-itemGst-billSp); // SP includes GST so subtract it for taxable comparison
+        // vendorPayable stays as VP − CG (item GST embedded inside, vendor remits themselves)
+        if((b.enrichedItems||[]).some(x=>x&&x.gstIncludedInPrice===false)) errors.push(ref+" GST setting mismatch: "+row.PK+" is in the GST-inclusive stores list but BillInfo marks some items GST-exclusive");
+      }
+      // Vendor is the seller of record for goods: Item GST is the customer's tax payment, collected by
+      // Ratoo and owed straight through to the vendor to remit — kept in its own pass-through liability
+      // account, separate from Vendor Payable (goods value) so the two balances never get mixed.
+      const charges=getCharges(b);
+      const delivery=money((charges.DELIVERY&&charges.DELIVERY[0])), deliveryGst=money((charges.DELIVERY&&charges.DELIVERY[1]));
+      const rain=money((charges.RAIN&&charges.RAIN[0])), rainGst=money((charges.RAIN&&charges.RAIN[1]));
+      const packing=money((charges.PACKING&&charges.PACKING[0])), packingGst=money((charges.PACKING&&charges.PACKING[1]));
+      const outside=money((charges.OUTSIDE_VENDOR&&charges.OUTSIDE_VENDOR[0])), outsideGst=money((charges.OUTSIDE_VENDOR&&charges.OUTSIDE_VENDOR[1]));
+      const platform=money((charges.PLATFORM&&charges.PLATFORM[0])), platformGst=money((charges.PLATFORM&&charges.PLATFORM[1]));
+      const paid=money((b.amountToPay!==undefined?b.amountToPay:row.OrderAmount));
+      let round=money(b.roundOff);
+      if(storeInclusive) round=0; // SP already is the final GST-inclusive price; the app's round-off only patches its own taxable+GST recompute
+      const mode=paymentInfo(pi,logs);
+      const ref=row.SK||("ORDER_"+(i+1));
+      const date=getOrderDate(logs);
+      const storeName=(row.StoreName||"").trim();
+      const runnerId=(row.RunnerId||"").trim();
+      const isCod=(mode==="cod"||mode==="cash");
+      const lines=[];
+      addLine(lines,collectionAccount(mode),"Customer collection",paid,0,isCod?runnerId:"",isCod);
+      if(round<0)addLine(lines,account("roundoffLoss"),"Round off loss",Math.abs(round),0);
+      if(round>0)addLine(lines,account("roundoffGain"),"Round off gain",0,round);
+      addLine(lines,account("vendor"),"Net vendor payable",0,vendorPayable,storeName);
+      // Unregistered vendors only: item GST is RCM — RATOO books as pass-through liability.
+      // Registered (GST-inclusive) vendors: item GST stays inside VP, vendor remits themselves — no line here.
+      if(!storeInclusive) addLine(lines,account("itemGst"),"Item GST payable to vendor",0,itemGst,storeName);
+      addLine(lines,account("commission"),"Ratoo commission",0,commission);
+      addLine(lines,account("commissionGst"),"GST on Ratoo commission",0,commissionGst);
+      const feeRows=[
+        ["DELIVERY",delivery,deliveryGst,account("delivery"),account("deliveryGst")],
+        ["RAIN",rain,rainGst,account("rain"),account("rainGst")],
+        ["PACKING",packing,packingGst,account("packing"),account("packingGst")],
+        ["OUTSIDE_VENDOR",outside,outsideGst,account("outside"),account("outsideGst")],
+        ["PLATFORM",platform,platformGst,account("platform"),account("platformGst")]
+      ];
+      for(const [type,fee,gst,fa,ga] of feeRows){
+        if(fee)addLine(lines,fa,type+" income",0,fee);
+        if(gst)addLine(lines,ga,"GST on "+type.toLowerCase(),0,gst);
+      }
+
+      const debit=money(lines.reduce((a,x)=>a+x.debit,0));
+      const credit=money(lines.reduce((a,x)=>a+x.credit,0));
+      const diff=money(debit-credit);
+      const tol=num(document.getElementById("tolerance").value);
+      const balanced=Math.abs(diff)<=tol;
+      if(!balanced) errors.push(ref+" unbalanced by ₹"+diff.toFixed(2));
+      if(Math.abs(spDiff)>tol) errors.push(ref+" SP mismatch: OrderItems SP ₹"+sp.toFixed(2)+" vs BillInfo taxable ₹"+billSp.toFixed(2));
+      const feeTotal=money(delivery+rain+packing+outside+platform);
+      const feeGstTotal=money(deliveryGst+rainGst+packingGst+outsideGst+platformGst);
+      // Cross-checks against raw BillInfo data the tool otherwise just passes through as-is (does not affect postings).
+      checkGstEntries(b.platformCharges,"fee",ref,tol,errors);
+      checkGstEntries(b.enrichedItems,"item",ref,tol,errors);
+      if(b.enrichedItems&&b.enrichedItems.length){
+        const sumItemGst=money(b.enrichedItems.reduce((a,x)=>a+num(x.gst),0));
+        if(Math.abs(money(sumItemGst-itemGst))>tol) errors.push(ref+" Item GST total mismatch: sum of enrichedItems GST ₹"+sumItemGst.toFixed(2)+" vs BillInfo.itemGstTotal ₹"+itemGst.toFixed(2));
+      }
+      let expectedPaid=money(sp+itemGst+feeTotal+feeGstTotal+round);
+      if(storeInclusive) expectedPaid=money(sp+feeTotal+feeGstTotal+round); // item GST already inside SP
+      if(Math.abs(money(expectedPaid-paid))>tol) errors.push(ref+" Amount-to-pay mismatch: SP+ItemGST+Fees+FeeGST+RoundOff = ₹"+expectedPaid.toFixed(2)+" vs BillInfo.amountToPay ₹"+paid.toFixed(2));
+      results.push({ref,date,status,mode,store:row.PK,sp,vp,commission,commissionGst,vendorPayable,itemGst,delivery,deliveryGst,rain,rainGst,packing,packingGst,outside,outsideGst,platform,platformGst,feeTotal,feeGstTotal,paid,round,debit,credit,diff,balanced,billSp,spDiff,details:detail});
+      for(const l of lines)odooLines.push({...l,ref,date,journal:account("journal")});
+    }catch(e){errors.push((row.SK||("row "+(i+2)))+": "+e.message)}
+  }
+  render(errors);
+}
+function render(errors=[]){
+  const tb=document.getElementById("tbody");tb.innerHTML="";
+  let ok=0;
+  for(const r of results){
+    if(r.balanced)ok++;
+    const tr=document.createElement("tr");
+    const vals=[r.ref,r.status,r.mode,r.sp,r.vp,r.commission,r.commissionGst,r.vendorPayable,r.itemGst,r.feeTotal,r.feeGstTotal,r.paid,r.debit,r.credit,r.balanced?"BALANCED":"CHECK"];
+    vals.forEach((v,i)=>{const td=document.createElement("td");td.textContent=(typeof v==="number")?v.toFixed(2):v;if(i===14)td.className=r.balanced?"good":"bad";tr.appendChild(td)});
+    tb.appendChild(tr);
+  }
+  document.getElementById("summary").innerHTML=`<span class="pill">CSV rows: ${records.length}</span><span class="pill">Processed: ${results.length}</span><span class="pill">Balanced: ${ok}</span><span class="pill">Needs review: ${results.length-ok}</span>`;
+  document.getElementById("errors").innerHTML=errors.length?'<span class="bad"><b>Review:</b><br>'+errors.slice(0,20).map(esc).join("<br>")+(errors.length>20?"<br>…and "+(errors.length-20)+" more":"")+"</span>":'<span class="good">No processing or balancing errors.</span>';
+  document.getElementById("odooBtn").disabled=!results.length||ok!==results.length;
+  document.getElementById("reconBtn").disabled=!results.length;
+}
+function csvEsc(v){v=String(v==null?"":v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function makeCsv(headers,rows){return headers.join(",")+"\r\n"+rows.map(r=>headers.map(h=>csvEsc(r[h])).join(",")).join("\r\n")}
+function download(name,text){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+text],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function parseDpMapping(){
+  const text=document.getElementById("dpMapping").value||"";
+  const map={},seen={},dups=[];
+  text.split(/\r?\n/).forEach(line=>{
+    line=line.trim();
+    if(!line)return;
+    const idx=line.indexOf(",");
+    if(idx<0)return;
+    const id=line.slice(0,idx).trim();
+    const name=line.slice(idx+1).trim();
+    if(!id)return;
+    if(Object.prototype.hasOwnProperty.call(seen,id))dups.push(id);
+    seen[id]=true;
+    map[id]=name;
+  });
+  return {map,dups:[...new Set(dups)]};
+}
+function downloadOdoo(){
+  const {map,dups}=parseDpMapping();
+  if(dups.length){
+    showError("DP mapping has duplicate RunnerId(s): "+dups.join(", ")+". Fix the DP mapping before downloading — no file generated.");
+    return;
+  }
+  const unresolved=[];
+  for(const l of odooLines){
+    if(l.resolveDp && !map[l.partner])unresolved.push(l.ref+" RunnerId \""+l.partner+"\"");
+  }
+  if(unresolved.length){
+    showError("Unmapped RunnerId(s) — add them to the DP mapping before downloading, no file generated: "+unresolved.slice(0,20).join("; ")+(unresolved.length>20?" …and "+(unresolved.length-20)+" more":""));
+    return;
+  }
+  const headers=["Reference","Date","Journal","Journal Items / Account","Journal Items / Partner","Journal Items / Label","Journal Items / Debit","Journal Items / Credit"];
+  const rows=odooLines.map((l,i)=>{
+    const first=i===0||odooLines[i-1].ref!==l.ref;
+    const partner=l.resolveDp?(map[l.partner]||""):l.partner;
+    return {"Reference":first?l.ref:"","Date":first?l.date:"","Journal":first?l.journal:"","Journal Items / Account":l.acct,"Journal Items / Partner":partner||"","Journal Items / Label":l.label,"Journal Items / Debit":l.debit||"","Journal Items / Credit":l.credit||""};
+  });
+  download("ratoo_odoo_journal_entries.csv",makeCsv(headers,rows));
+}
+function downloadRecon(){
+  const headers=["Reference","Date","Store","Order Status","Payment Mode","SP","VP","Ratoo Commission","Commission GST","Net Vendor Payable","Customer Item GST","Delivery","Delivery GST","Rain","Rain GST","Packing","Packing GST","Outside Area","Outside GST","Platform","Platform GST","Customer Paid","Round Off","Debit","Credit","Difference","SP vs Bill Difference","Status"];
+  const rows=results.map(r=>({"Reference":r.ref,"Date":r.date,"Store":r.store,"Order Status":r.status,"Payment Mode":r.mode,"SP":r.sp,"VP":r.vp,"Ratoo Commission":r.commission,"Commission GST":r.commissionGst,"Net Vendor Payable":r.vendorPayable,"Customer Item GST":r.itemGst,"Delivery":r.delivery,"Delivery GST":r.deliveryGst,"Rain":r.rain,"Rain GST":r.rainGst,"Packing":r.packing,"Packing GST":r.packingGst,"Outside Area":r.outside,"Outside GST":r.outsideGst,"Platform":r.platform,"Platform GST":r.platformGst,"Customer Paid":r.paid,"Round Off":r.round,"Debit":r.debit,"Credit":r.credit,"Difference":r.diff,"SP vs Bill Difference":r.spDiff,"Status":r.balanced?"BALANCED":"CHECK"}));
+  download("ratoo_reconciliation.csv",makeCsv(headers,rows));
+}
+function showError(msg){
+  document.getElementById("errors").innerHTML='<span class="bad"><b>Error:</b> '+esc(msg)+'</span>';
+  document.getElementById("progress").innerHTML='<span class="bad">Processing stopped.</span>';
+}
+function clearAll(){document.getElementById("file").value="";document.getElementById("fileStatus").textContent="Expected columns: PK, SK, AdditionalInfo, OrderAmount, OrderPaymentInfo, OrderStatus, OrderUser, StoreName, RunnerId. StoreName and RunnerId are optional — used to set the Journal Items / Partner on Vendor Payable and DP Control (COD) lines.";document.getElementById("tbody").innerHTML="";document.getElementById("summary").innerHTML="";document.getElementById("errors").innerHTML="";results=[];odooLines=[];document.getElementById("odooBtn").disabled=true;document.getElementById("reconBtn").disabled=true}
+function loadAttachedExample(){
+  // Embedded one-row example from the supplied CSV structure, for testing without the file.
+  const row={
+    PK:"STORE#8",SK:"ORDER#8-918637622845-20260908021134068",OrderAmount:"175",OrderStatus:"DELIVERED",
+    AdditionalInfo:JSON.stringify({OrderItems:[{ItemQuantity:1,ItemPrice:57,SK:"PRODUCT#2501",ItemVariant:{SP:57,VP:48,Name:"Idly",qty:3,CommissionPercent:null,discountvalue:0}},{ItemQuantity:1,ItemPrice:82,SK:"PRODUCT#2508",ItemVariant:{SP:82,VP:69,Name:"Podi Dosai",qty:1,CommissionPercent:null,discountvalue:0}}]}),
+    OrderPaymentInfo:JSON.stringify({BillInfo:{itemTaxableTotal:139,itemGstTotal:6.95,deliveryFee:25,deliveryGstTotal:4.5,platformFee:0,platformGstTotal:0,amountToPay:175,roundOff:-0.45,platformCharges:[{feeType:"DELIVERY",taxable:25,gst:4.5},{feeType:"RAIN",taxable:0,gst:0},{feeType:"PACKING",taxable:0,gst:0},{feeType:"OUTSIDE_VENDOR",taxable:0,gst:0},{feeType:"PLATFORM",taxable:0,gst:0}]},OrderLogs:{ORDERED:"2026-09-08T02:11:57.458Z"},PaymentInfo:{PaymentMode:"razorpay"}})
+  };
+  records=[row];processRecords();
+}
+
+// ══════════════════════════════════════════════════════════════════
+// TAB SWITCHING
+// ══════════════════════════════════════════════════════════════════
+function switchMainTab(id, el) {
+  document.querySelectorAll('.tabpanel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.maintab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// PAYOUT TAB
+// ══════════════════════════════════════════════════════════════════
+let payoutRecords = [], payoutResults = [];
+
+function pa(id) { return document.getElementById(id).value.trim(); }
+
+function payoutFileChosen() {
+  const files = document.getElementById('payoutFile').files;
+  const el = document.getElementById('payoutFileStatus');
+  if (!files.length) { el.textContent = 'No file selected.'; return; }
+  if (files.length === 1) {
+    el.innerHTML = '<span class="good">Selected: ' + esc(files[0].name) + ' (' + Math.round(files[0].size / 1024) + ' KB)</span>';
+  } else {
+    const names = Array.from(files).map(f => esc(f.name) + '\u00a0(' + Math.round(f.size / 1024) + ' KB)').join(' \u00b7 ');
+    el.innerHTML = '<span class="good">' + files.length + ' files selected: ' + names + '</span>';
+  }
+  document.getElementById('payoutProgress').textContent = 'Ready. Click Process CSV.';
+}
+
+function processPayoutFile() {
+  const files = document.getElementById('payoutFile').files;
+  if (!files.length) { document.getElementById('payoutProgress').innerHTML = '<span class="bad">Choose at least one CSV file first.</span>'; return; }
+  document.getElementById('payoutProgress').innerHTML = '<span class="warn">Reading ' + files.length + ' file(s)\u2026</span>';
+  let allRecords = [], loaded = 0, fileErrors = [];
+  Array.from(files).forEach(function(f) {
+    const reader = new FileReader();
+    reader.onerror = function() { fileErrors.push(f.name + ': could not read'); loaded++; if (loaded === files.length) finishPayoutLoad(); };
+    reader.onload = function() {
+      try {
+        const rows = csvObjects(reader.result);
+        if (!rows.length) { fileErrors.push(f.name + ': no data rows'); } else { allRecords = allRecords.concat(rows); }
+      } catch(e) { fileErrors.push(f.name + ': ' + (e && e.message ? e.message : String(e))); }
+      loaded++; if (loaded === files.length) finishPayoutLoad();
+    };
+    reader.readAsText(f);
+  });
+  function finishPayoutLoad() {
+    if (!allRecords.length) { document.getElementById('payoutProgress').innerHTML = '<span class="bad">No valid records found.' + (fileErrors.length ? ' ' + fileErrors.join(' | ') : '') + '</span>'; return; }
+    const seen = new Set();
+    payoutRecords = allRecords.filter(r => { if (seen.has(r.SK)) return false; seen.add(r.SK); return true; });
+    const dupes = allRecords.length - payoutRecords.length;
+    document.getElementById('payoutProgress').innerHTML = '<span class="warn">Processing ' + payoutRecords.length + ' rows' + (dupes ? ' (' + dupes + ' duplicates removed)' : '') + '\u2026</span>';
+    buildPayoutSummary();
+  }
+}
+
+function buildPayoutSummary() {
+  const commRate = num(document.getElementById('payoutCommRate').value) / 100;
+  const fromDate = pa('payoutFrom');  // YYYY-MM-DD or empty
+  const toDate   = pa('payoutTo');    // YYYY-MM-DD or empty
+
+  if (!fromDate || !toDate) {
+    document.getElementById('payoutProgress').innerHTML = '<span class="bad">Set Period From and Period To before processing.</span>';
+    return;
+  }
+  if (fromDate > toDate) {
+    document.getElementById('payoutProgress').innerHTML = '<span class="bad">Period From cannot be after Period To.</span>';
+    return;
+  }
+
+  // Aggregate per store
+  const vendors = {};
+  let skippedDate = 0;
+  for (const row of payoutRecords) {
+    try {
+      const status = (row.OrderStatus || '').trim().toUpperCase();
+      if (status !== 'DELIVERED') continue;
+      const ai = parseDdb(row.AdditionalInfo);
+      const pi = parseDdb(row.OrderPaymentInfo);
+
+      // Date filter — use DELIVERED timestamp when available, else ORDERED
+      const logs = pi.OrderLogs || {};
+      const orderDate = getOrderDate(logs); // returns YYYY-MM-DD
+      if (orderDate < fromDate || orderDate > toDate) { skippedDate++; continue; }
+      const b = pi.BillInfo || {};
+      const items = ai.OrderItems || [];
+      const storeId = (row.PK || '').trim();
+      const storeName = (row.StoreName || storeId).trim();
+      if (!vendors[storeId]) vendors[storeId] = { storeId, storeName, grossSP: 0, grossVP: 0, totalCG: 0, orders: 0 };
+      let sp = 0, vp = 0;
+      for (const it of items) {
+        const iv = it.ItemVariant || {};
+        const qty = num(it.ItemQuantity);
+        sp += num(iv.SP) * qty;
+        vp += num(iv.VP) * qty;
+      }
+      sp = money(sp); vp = money(vp);
+      const commission = money(sp - vp);
+      const cg = money(commission * commRate);
+      vendors[storeId].grossSP += sp;
+      vendors[storeId].grossVP += vp;
+      vendors[storeId].totalCG += cg;
+      vendors[storeId].orders++;
+    } catch (e) { /* skip bad rows */ }
+  }
+
+  payoutResults = Object.values(vendors).map(v => {
+    const tdsRate = num(document.getElementById('tdsRate').value) / 100;
+    const tds = money(v.grossSP * tdsRate);
+    const netPayout = money(v.grossVP - v.totalCG - tds);
+    return { ...v, grossSP: money(v.grossSP), grossVP: money(v.grossVP), totalCG: money(v.totalCG), tds, netPayout };
+  });
+
+  const totalIncluded = payoutResults.reduce((a, v) => a + v.orders, 0);
+  document.getElementById('payoutProgress').innerHTML =
+    '<span class="good">Period: ' + fromDate + ' to ' + toDate + ' — ' +
+    totalIncluded + ' orders included' +
+    (skippedDate ? ' · <span class="warn">' + skippedDate + ' orders outside period skipped</span>' : '') +
+    '</span>';
+
+  renderPayoutSummary();
+}
+
+function renderPayoutSummary() {
+  const container = document.getElementById('payoutVendorList');
+  if (!payoutResults.length) {
+    container.innerHTML = '<p class="small bad">No DELIVERED orders found in CSV for this period.</p>';
+    document.getElementById('payoutDownloadBtn').disabled = true;
+    return;
+  }
+
+  let html = '<div style="overflow:auto;border:1px solid #ddd;border-radius:6px">';
+  // Header with select-all checkbox
+  html += `<div class="payout-vendor-row header">
+    <div><input type="checkbox" id="chk_all" checked onchange="toggleAllVendors(this)" style="width:auto;margin-right:6px">Vendor</div>
+    <div>Orders</div><div>Gross SP (TDS Base)</div><div>Gross VP</div>
+    <div>CG Booked</div><div>TDS @ ${pa('tdsRate')}%</div><div>Net Payout</div><div>OK?</div>
+  </div>`;
+
+  for (const v of payoutResults) {
+    const ok = v.netPayout > 0;
+    const chkId = 'chk_' + v.storeId.replace(/[^a-zA-Z0-9]/g, '_');
+    html += `<div class="payout-vendor-row" id="row_${chkId}">
+      <div>
+        <input type="checkbox" id="${chkId}" data-store="${esc(v.storeId)}" checked
+          onchange="updatePayoutTotals()" style="width:auto;margin-right:6px">
+        <b>${esc(v.storeName)}</b><br>
+        <span class="small" style="margin-left:20px">${esc(v.storeId)}</span>
+      </div>
+      <div>${v.orders}</div>
+      <div>₹${v.grossSP.toFixed(2)}</div>
+      <div>₹${v.grossVP.toFixed(2)}</div>
+      <div>₹${v.totalCG.toFixed(2)}</div>
+      <div>₹${v.tds.toFixed(2)}</div>
+      <div><b>₹${v.netPayout.toFixed(2)}</b></div>
+      <div class="${ok ? 'good' : 'bad'}">${ok ? '✓' : '⚠'}</div>
+    </div>`;
+  }
+  html += '</div>';
+
+  // Totals box — IDs so updatePayoutTotals() can update them live
+  html += `<div class="payout-summary-box" id="payoutTotalsBox">
+    <table>
+      <tr><td>Selected Vendors</td><td id="tot_vendors">${payoutResults.length}</td></tr>
+      <tr><td>Total Gross SP (TDS base)</td><td id="tot_sp">₹${money(payoutResults.reduce((a,v)=>a+v.grossSP,0)).toFixed(2)}</td></tr>
+      <tr><td>Total Gross VP</td><td id="tot_vp">₹${money(payoutResults.reduce((a,v)=>a+v.grossVP,0)).toFixed(2)}</td></tr>
+      <tr><td>Total CG already booked at order time</td><td id="tot_cg" class="red">− ₹${money(payoutResults.reduce((a,v)=>a+v.totalCG,0)).toFixed(2)}</td></tr>
+      <tr><td>Total TDS @ ${pa('tdsRate')}% on Gross SP</td><td id="tot_tds" class="red">− ₹${money(payoutResults.reduce((a,v)=>a+v.tds,0)).toFixed(2)}</td></tr>
+      <tr><td><b>Total Net Payout (Bank Transfer)</b></td><td id="tot_net" class="green">₹${money(payoutResults.reduce((a,v)=>a+v.netPayout,0)).toFixed(2)}</td></tr>
+    </table>
+  </div>`;
+
+  document.getElementById('payoutSummaryNote').style.display = 'none';
+  container.innerHTML = html;
+  document.getElementById('payoutDownloadBtn').disabled = false;
+}
+
+function getCheckedStoreIds() {
+  return new Set(
+    Array.from(document.querySelectorAll('[data-store]:checked'))
+      .map(el => el.dataset.store)
+  );
+}
+
+function toggleAllVendors(masterChk) {
+  document.querySelectorAll('[data-store]').forEach(chk => chk.checked = masterChk.checked);
+  updatePayoutTotals();
+}
+
+function updatePayoutTotals() {
+  const checked = getCheckedStoreIds();
+  const selected = payoutResults.filter(v => checked.has(v.storeId));
+
+  // Update master checkbox state
+  const master = document.getElementById('chk_all');
+  if (master) {
+    master.checked = selected.length === payoutResults.length;
+    master.indeterminate = selected.length > 0 && selected.length < payoutResults.length;
+  }
+
+  // Update totals
+  document.getElementById('tot_vendors').textContent = selected.length + ' of ' + payoutResults.length;
+  document.getElementById('tot_sp').textContent  = '₹' + money(selected.reduce((a,v)=>a+v.grossSP,0)).toFixed(2);
+  document.getElementById('tot_vp').textContent  = '₹' + money(selected.reduce((a,v)=>a+v.grossVP,0)).toFixed(2);
+  document.getElementById('tot_cg').textContent  = '− ₹' + money(selected.reduce((a,v)=>a+v.totalCG,0)).toFixed(2);
+  document.getElementById('tot_tds').textContent = '− ₹' + money(selected.reduce((a,v)=>a+v.tds,0)).toFixed(2);
+  document.getElementById('tot_net').textContent = '₹' + money(selected.reduce((a,v)=>a+v.netPayout,0)).toFixed(2);
+
+  // Disable download if none selected
+  document.getElementById('payoutDownloadBtn').disabled = selected.length === 0;
+}
+
+function downloadPayoutCsv() {
+  if (!payoutResults.length) return;
+  const checked = getCheckedStoreIds();
+  const selected = payoutResults.filter(v => checked.has(v.storeId));
+  if (!selected.length) { alert('No vendors selected. Check at least one vendor to generate payout entries.'); return; }
+  const from = pa('payoutFrom') || 'period';
+  const to = pa('payoutTo') || 'period';
+  const paidDate = pa('payoutPaidDate');
+  if (!paidDate) { alert('Set the Payment Paid Date before downloading.'); return; }
+  const journal = pa('payoutJournal');
+  const mode = pa('payoutMode');
+  const tdsAcct = pa('p_tds');
+  const vendorAcct = pa('p_vendor');
+  const bankAcct = pa('p_bank');
+  const tdsRate = num(document.getElementById('tdsRate').value);
+
+  const headers = ['Reference','Date','Journal','Journal Items / Account','Journal Items / Partner','Journal Items / Label','Journal Items / Debit','Journal Items / Credit'];
+  const rows = [];
+
+  for (const v of selected) {
+    const ref = 'PAYOUT-' + v.storeId.replace('#', '') + '-' + from + '-' + to;
+    const date = paidDate;
+    const label_period = from + ' to ' + to;
+
+    // TDS Entry — 2 lines, same ref
+    rows.push({ Reference: ref, Date: date, Journal: journal, 'Journal Items / Account': vendorAcct, 'Journal Items / Partner': v.storeName, 'Journal Items / Label': 'TDS u/s 194O @ ' + tdsRate + '% — ' + label_period, 'Journal Items / Debit': v.tds.toFixed(2), 'Journal Items / Credit': '' });
+    rows.push({ Reference: '', Date: '', Journal: '', 'Journal Items / Account': tdsAcct, 'Journal Items / Partner': '', 'Journal Items / Label': 'TDS Payable 194O — ' + label_period, 'Journal Items / Debit': '', 'Journal Items / Credit': v.tds.toFixed(2) });
+
+    // Settlement Payment Entry — 2 lines, different ref suffix
+    const spRef = 'SP-' + v.storeId.replace('#', '') + '-' + from + '-' + to;
+    rows.push({ Reference: spRef, Date: date, Journal: journal, 'Journal Items / Account': vendorAcct, 'Journal Items / Partner': v.storeName, 'Journal Items / Label': 'Weekly payout (' + mode + ') — ' + label_period, 'Journal Items / Debit': v.netPayout.toFixed(2), 'Journal Items / Credit': '' });
+    rows.push({ Reference: '', Date: '', Journal: '', 'Journal Items / Account': bankAcct, 'Journal Items / Partner': v.storeName, 'Journal Items / Label': mode + ' to ' + v.storeName + ' — ' + label_period, 'Journal Items / Debit': '', 'Journal Items / Credit': v.netPayout.toFixed(2) });
+  }
+
+  download('ratoo_payout_journal_' + from + '_' + to + '.csv', makeCsv(headers, rows));
+}
+
+function clearPayout() {
+  payoutRecords = []; payoutResults = [];
+  document.getElementById('payoutFile').value = '';
+  document.getElementById('payoutFileStatus').textContent = 'Same CSV format as Order Journals tab. Upload orders for the payout period.';
+  document.getElementById('payoutProgress').textContent = '';
+  document.getElementById('payoutVendorList').innerHTML = '';
+  document.getElementById('payoutSummaryNote').style.display = '';
+  document.getElementById('payoutDownloadBtn').disabled = true;
+}
+
+// ══════════════════════════════════════════════════════════════════
+// TDS DEPOSIT TAB
+// ══════════════════════════════════════════════════════════════════
+function previewTdsDeposit() {
+  const month = pa('tdsMonth');
+  const amt = money(num(document.getElementById('tdsTotalAmt').value));
+  const challan = pa('tdsChallan');
+  const date = pa('tdsDepositDate');
+  const journal = pa('tdsJournal');
+  const bank = pa('tdsBank');
+  const tdsAcct = pa('tdsPayableAcct');
+
+  if (!amt || amt <= 0) { alert('Enter a valid TDS amount.'); return; }
+  if (!month) { alert('Enter the month.'); return; }
+
+  const label = 'TDS deposit ' + month + (challan ? ' — Challan ' + challan : '');
+  const preview = document.getElementById('tdsPreview');
+  const table = document.getElementById('tdsPreviewTable');
+  preview.style.display = '';
+
+  table.innerHTML = `
+    <tr><th style="text-align:left;padding:4px 8px;font-size:11px;color:#555">Account</th><th style="text-align:left;padding:4px 8px;font-size:11px;color:#555">Label</th><th style="text-align:right;padding:4px 8px;font-size:11px;color:#555">Debit</th><th style="text-align:right;padding:4px 8px;font-size:11px;color:#555">Credit</th></tr>
+    <tr><td style="padding:4px 8px">${esc(tdsAcct)}</td><td style="padding:4px 8px">${esc(label)}</td><td style="text-align:right;padding:4px 8px;font-family:monospace">₹${amt.toFixed(2)}</td><td style="padding:4px 8px"></td></tr>
+    <tr><td style="padding:4px 8px">${esc(bank)}</td><td style="padding:4px 8px">${esc(label)}</td><td style="padding:4px 8px"></td><td style="text-align:right;padding:4px 8px;font-family:monospace">₹${amt.toFixed(2)}</td></tr>
+    <tr style="background:#eaf7f0"><td colspan="2" style="padding:6px 8px;font-weight:700">Total</td><td style="text-align:right;padding:6px 8px;font-family:monospace;font-weight:700">₹${amt.toFixed(2)}</td><td style="text-align:right;padding:6px 8px;font-family:monospace;font-weight:700">₹${amt.toFixed(2)}</td></tr>
+  `;
+  document.getElementById('tdsDownloadBtn').disabled = false;
+}
+
+function downloadTdsDeposit() {
+  const month = pa('tdsMonth');
+  const amt = money(num(document.getElementById('tdsTotalAmt').value));
+  const challan = pa('tdsChallan');
+  const date = pa('tdsDepositDate');
+  const journal = pa('tdsJournal');
+  const bank = pa('tdsBank');
+  const tdsAcct = pa('tdsPayableAcct');
+
+  const label = 'TDS deposit ' + month + (challan ? ' — Challan ' + challan : '');
+  const ref = 'TDS-DEPOSIT-' + month;
+
+  const headers = ['Reference','Date','Journal','Journal Items / Account','Journal Items / Partner','Journal Items / Label','Journal Items / Debit','Journal Items / Credit'];
+  const rows = [
+    { Reference: ref, Date: date, Journal: journal, 'Journal Items / Account': tdsAcct, 'Journal Items / Partner': '', 'Journal Items / Label': label, 'Journal Items / Debit': amt.toFixed(2), 'Journal Items / Credit': '' },
+    { Reference: '', Date: '', Journal: '', 'Journal Items / Account': bank, 'Journal Items / Partner': '', 'Journal Items / Label': label, 'Journal Items / Debit': '', 'Journal Items / Credit': amt.toFixed(2) }
+  ];
+
+  download('ratoo_tds_deposit_' + month + '.csv', makeCsv(headers, rows));
+}
+
+</script>
+</body>
+</html>

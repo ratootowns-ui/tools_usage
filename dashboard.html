@@ -34,7 +34,8 @@ requireLogin("");
 // To add a tool: put its HTML file in /tools and add one line here.
 const TOOLS = [
   { name: "Invoice Generator", desc: "Create GST tax invoices and save them as PDF.", href: "tools/invoice.html" },
-  { name: "Ratoo Pricing Calculator", desc: "For requested payout and Shop price & Discount", href: "tools/ratoo_pricing_calculator.html" }
+  { name: "Ratoo Pricing Calculator", desc: "For requested payout and Shop price & Discount", href: "tools/ratoo_pricing_calculator.html" },
+  { name: "Odoo Journal Builder GST Inclusive", desc: "Create Odoo journal entries with GST inclusive pricing", href: "tools/ratoo_odoo_journal_builder_GSTInclusive.html"}
 ];
 document.getElementById("who").textContent = "Signed in as " + (currentUser() || "");
 document.getElementById("grid").innerHTML = TOOLS.map(t =>

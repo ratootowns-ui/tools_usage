@@ -97,9 +97,9 @@ td small{display:block;color:var(--mute);font-size:7.5pt}
       <button type="button" id="addItem">Add item</button>
     </fieldset>
 
-    <fieldset><legend>Notes</legend>
+    <!--fieldset><legend>Notes</legend>
       <label>Invoice raised for<textarea id="note1" rows="2">This invoice is raised for the Ratoo App Main Banner Advertisement — 1 Week plan.</textarea></label>
-    </fieldset>
+    </fieldset-->
 
     <button type="button" class="primary" id="print">Print or save as PDF</button>
   </form>
@@ -196,10 +196,9 @@ function render(){
   <div class="words"><b>Amount in Words:</b> ${c.total?amountWords(c.total):""}</div>
   <div class="bottom">
     <div class="terms"><b>Terms &amp; Notes</b>
-      <p>1. ${esc($("note1").value.replace(/^\s*1\.\s*/,""))}</p>
-      <p>2. ${taxNote}</p>
-      <p>3. Payment is due upon receipt unless otherwise agreed.</p>
-      <p>4. This invoice is subject to Little Ratoons Private Limited's standard terms of service.</p></div>
+      <p>1. ${taxNote}</p>
+      <p>2. Payment is due upon receipt unless otherwise agreed.</p>
+      <p>3. This invoice is subject to Little Ratoons Private Limited's standard terms of service.</p></div>
     <div class="sign"><div>For <b>Little Ratoons Private Limited</b></div><div class="ln">Authorised Signatory</div></div>
   </div>
   <div class="band">This is a system-generated tax invoice from Little Ratoons Private Limited.</div>
@@ -248,3 +247,4 @@ render();
 </script>
 </body>
 </html>
+<!--p>1. ${esc($("note1").value.replace(/^\s*1\.\s*/,""))}</p>
